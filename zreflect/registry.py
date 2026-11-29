@@ -20,7 +20,6 @@ GATES_END = "<!-- /AUTO:GATES -->"
 FIXTURE_RENAMES = {
     "FACTS.json": "LEDGER.json",
     "STATE.md": "NOTES.md",
-    "retractions.json": "RETRACT.json",
     "questions": "cases",
     "README.md": "R1.md",
     "README.zh.md": "R2.md",

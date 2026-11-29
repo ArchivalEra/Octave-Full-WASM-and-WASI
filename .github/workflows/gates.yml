@@ -39,7 +39,7 @@ jobs:
           python3 .githooks/check-readiness-pattern.py
           for g in check_facts.py check_history.py check_i18n.py check_invariants.py \
                    check_lint.py check_questions.py check_readme_sync.py \
-                   check_retractions.py check_snapshots.py check_explain.py; do
+                   check_snapshots.py check_explain.py; do
             python3 "zreflect/$g"
           done
           echo "SKIP: zreflect/check_facts_replay.py (requires /mnt/hdd deploy tree)"

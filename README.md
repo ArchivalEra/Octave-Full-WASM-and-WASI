@@ -161,13 +161,13 @@ the interpreter in your own page: [`docs/embed-api.md`](docs/embed-api.md).
 group                           files        bytes
 site/                             228     332.8 MB
 release/                           13     115.7 MB
-build/                            461       3.3 MB
+build/                            460       3.3 MB
 test/                             165       1.1 MB
 history/                           72    1010.1 KB
-zreflect/                          37     817.0 KB
+zreflect/                          34     773.2 KB
 upstream-patches/                  20     435.1 KB
 bridge/                            20     303.5 KB
-(root)                             18     232.7 KB
+(root)                             16     224.7 KB
 vendor/                            21     123.5 KB
 reflect-local/                      3      95.2 KB
 docs/                              14      77.4 KB
@@ -181,7 +181,7 @@ cabi/                               4       3.4 KB
 embed/                              2       3.2 KB
 .zcode/                             1       1.6 KB
 wasi/                               2        844 B
-(total)                          1131     456.1 MB
+(total)                          1125     456.0 MB
 ```
 
 Per-file listing: `git ls-files` — this block is a summary so the README stays readable.

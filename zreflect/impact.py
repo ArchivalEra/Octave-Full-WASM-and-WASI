@@ -124,7 +124,6 @@ def _knob_paths(knob_values=None):
     return {
         "docs": set(_split_list(_knob_val("REFLECT_DOCS", knob_values))),
         "facts": _norm(_knob_val("REFLECT_FACTS", knob_values) or "FACTS.json"),
-        "retractions": _norm(_knob_val("REFLECT_RETRACTIONS", knob_values) or "retractions.json"),
         "readmes": set(_split_list(_knob_val("REFLECT_READMES", knob_values))),
         "history": hpath,
         "history_mode": hmode,
@@ -132,14 +131,12 @@ def _knob_paths(knob_values=None):
         "questions_prefix": (qdir + "/") if qdir else "questions/",
         "secrets": _norm(_knob_val("REFLECT_SECRETS", knob_values) or "secrets.json"),
         "lint_cfg": _norm(_knob_val("REFLECT_LINT_CONFIG", knob_values) or "ruff.toml"),
-        "rights": _norm(_knob_val("REFLECT_RIGHTS", knob_values) or "right.json"),
         "invariants": _norm(_knob_val("REFLECT_INVARIANTS", knob_values) or "invariants.json"),
         "locks": _norm(_knob_val("REFLECT_LOCKS", knob_values) or "upstream-lock.json"),
         "pins": _norm(_knob_val("REFLECT_PINS", knob_values) or "pins.json"),
         "ab": _norm(_knob_val("REFLECT_AB", knob_values) or "ab.json"),
         "world": _norm(_knob_val("REFLECT_WORLD", knob_values) or "world.json"),
         "doctor": _norm(_knob_val("REFLECT_DOCTOR", knob_values) or "doctor.json"),
-        "instruments": _norm(_knob_val("REFLECT_INSTRUMENTS", knob_values)),
     }
 
 
@@ -154,17 +151,14 @@ def _matches_knob(rel, gate_knobs, kp):
     )
     eq_knobs = (
         ("REFLECT_FACTS", kp["facts"]),
-        ("REFLECT_RETRACTIONS", kp["retractions"]),
         ("REFLECT_SECRETS", kp["secrets"]),
         ("REFLECT_LINT_CONFIG", kp["lint_cfg"]),
-        ("REFLECT_RIGHTS", kp["rights"]),
         ("REFLECT_INVARIANTS", kp["invariants"]),
         ("REFLECT_LOCKS", kp["locks"]),
         ("REFLECT_PINS", kp["pins"]),
         ("REFLECT_AB", kp["ab"]),
         ("REFLECT_WORLD", kp["world"]),
         ("REFLECT_DOCTOR", kp["doctor"]),
-        ("REFLECT_INSTRUMENTS", kp["instruments"]),
     )
     if any(k in gate_knobs and rel in paths for k, paths in set_knobs):
         return True

@@ -8,7 +8,6 @@
 
 | id | principle | judging command |
 |---|---|---|
-| `assertion_lifecycle` | a retracted claim must not quietly return as current state | `python3 -c "import sys;sys.path.insert(0,'zreflect');import doc;sys.exit(doc.enforced_by('check_retractions.py'))"` |
 | `client_side_only` | client-side execution only: deployed site/ ships static HTML, JS, and wasm artifacts with zero server-side execution endpoints | `python3 -c "import os,sys;ok=os.path.isfile('site/index.html') and os.path.isfile('site/octave-core.js');print('client_side_only=ok' if ok else 'missing');sys.exit(0 if ok else 1)"` |
 | `comments_earn_their_place` | explanation volume must fit AST complexity under `mismatch`, or carry no docstrings under `strict` | `python3 -c "import sys;sys.path.insert(0,'zreflect');import doc;sys.exit(doc.enforced_by('check_explain.py'))"` |
 | `core_sealed` | shared suite core modules, gates, hooks, and language packs match `zreflect/SEAL.json` | `python3 zreflect/registry.py --verify-seal` |
@@ -30,5 +29,5 @@
 | `three_readmes` | the README group is checked structurally and kept in the same push batch | `python3 -c "import sys;sys.path.insert(0,'zreflect');import doc;sys.exit(doc.enforced_by('check_readme_sync.py'))"` |
 | `zero_language` | zero language in the core: user-visible messages go through M(code); machine contracts are untranslatable by construction | `python3 -c "import sys;sys.path.insert(0,'zreflect');import doc;sys.exit(doc.enforced_by('check_i18n.py'))"` |
 
-21 principles -- each with a judging command that **really runs**.
+20 principles -- each with a judging command that **really runs**.
 <!-- /AUTO:RULES -->

@@ -1,6 +1,6 @@
 {
   "approver_pub": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAvf9ckQEI6CkK30ookgtqjT6I3H0PXzo6ov25212pyDQ=\n-----END PUBLIC KEY-----\n",
-  "knobs_sha256": "6df1306a1d06047bcfc42408a79cdcefbb3fb56b0f000ec61be37bd5e4909aba",
+  "knobs_sha256": "6c02b16460aaeec02d0a26ac439d38761df63788c8d52b24d85cbee1ee4cfd9d",
   "local_scripts": {
     "reflect-local/hook.py": "0c0b7e7d8dd7eec0e493ce2823dfe262e67170009ef8f52d55530f44a949a87c",
     "reflect-local/measure_octave.py": "d578f70d156fc5f9e47d73b7218594058e920f39ff84287033cd6f897b30bc76",
@@ -9,16 +9,18 @@
   "lock_core": true,
   "off_gates": [
     "check_ab.py",
-    "check_instruments.py",
     "check_locks.py",
     "check_pins.py",
     "check_secrets.py",
     "check_world.py",
     "doctor.py"
   ],
+  "policy_files": {
+    "invariants.json": "79ef8db875bf12359ba3bb2dfb84c7143b491633548cea4a1d3b495987b3313a"
+  },
   "principles": {
     "no_principles": false,
-    "principles_md_sha256": "e84f7093968682ff8f841cf60f0c593841c51d308a08315e6966e6060c3e58c4"
+    "principles_md_sha256": "1af6878f2812b06e8508b56c3b46f2f2cdd0b8b93ed0e848dd73d33b7c874bc0"
   },
   "questions": {
     "questions/12-real-device-manual-pass.md": {
@@ -74,6 +76,6 @@
   "repo": "ArchivalEra/Octave-Full-Wasm",
   "revoked_ids": [],
   "schema": 2,
-  "suite_seq": 17,
-  "suite_tree_sha256": "f7bca4b9a917a6a7921a0bb1ea1ab634d583d0a416aa9496f734704492f7e20a"
+  "suite_seq": 20,
+  "suite_tree_sha256": "25fd7fffb15b9fa84ea17e0de24161fdf31dbed2a0b532f58320b9c7eeeee7a8"
 }

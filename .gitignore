@@ -26,8 +26,6 @@
 !ANCHORS.json
 !knobs.json
 !invariants.json
-!retractions.json
-!right.json
 !ruff.toml
 !CODEOWNERS
 !build/doctor.json
@@ -94,7 +92,6 @@
 !build/113/coi-sw-origin-selftest.mjs
 !build/113/var-to-let.mjs
 !build/113/provision-omc-bridge.sh
-!build/instruments.json
 !build/build-inputs.json
 !build/113/patch-openblas-relaxed-fma.py
 !build/BENCH.md

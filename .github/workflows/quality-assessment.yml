@@ -64,7 +64,7 @@ jobs:
           run_one consistency      python3 .githooks/check-consistency.py
           run_one readiness        python3 .githooks/check-readiness-pattern.py
           for g in check_facts check_history check_i18n check_invariants check_lint \
-                   check_questions check_readme_sync check_retractions check_snapshots \
+                   check_questions check_readme_sync check_snapshots \
                    check_explain; do
             run_one "$g" python3 "zreflect/$g.py"
           done

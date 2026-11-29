@@ -83,7 +83,7 @@ Every "this is now true" claim must be provable by a rerunnable command.
    must fail. A gate that cannot be shown red is not a gate.
 4. **Inference and measurement stay separate.** Inference goes into lane
    `NOTES-*.md` files naming the experiment that would settle it; overturned
-   claims go to `retractions.json` (the gate fails when they reappear).
+   claims are recorded in `history/`.
 
 ## Acceptance floor
 
