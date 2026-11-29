@@ -58,30 +58,42 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Stage v1.2 LICENSE, THIRD_PARTY_LICENSES.txt, and rights.json (l1.0)
+      - name: Stage v1.2 LICENSE, THIRD_PARTY_LICENSES.txt, and licenses.json (l1.1)
         run: |
           cp LICENSE dist/LICENSE
           cp THIRD-PARTY-NOTICES.md dist/THIRD_PARTY_LICENSES.txt
-          cat > dist/rights.json <<'EOF'
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            RELEASE_VERSION="${GITHUB_REF_NAME#v}"
+          else
+            SHORT_SHA="${GITHUB_SHA:-local}"
+            RELEASE_VERSION="0.0.0-dev.${SHORT_SHA:0:7}"
+          fi
+          cat > dist/licenses.json <<EOF
           {
-            "schema": "l1.0",
-            "license": {
-              "id": "AGPL-3.0-or-later",
-              "url": "https://www.gnu.org/licenses/agpl-3.0.html",
-              "file": "LICENSE"
-            },
-            "source": {
-              "url": "https://github.com/ArchivalEra/Octave-Full-WASM-and-WASI"
-            },
-            "third_party": [
-              {
-                "name": "GNU Octave & third-party numerical libraries",
-                "license": {
-                  "id": "GPL-3.0-or-later"
-                },
-                "notice": "THIRD_PARTY_LICENSES.txt"
+            "schema": "l1.1",
+            "name": "octave-full-wasm-and-wasi",
+            "version": "${RELEASE_VERSION}",
+            "copyright": "Copyright (c) ArchivalEra",
+            "license": "AGPL-3.0-or-later",
+            "licenseUrl": "https://www.gnu.org/licenses/agpl-3.0.html",
+            "localLicense": "LICENSE",
+            "source": "https://github.com/ArchivalEra/Octave-Full-WASM-and-WASI",
+            "components": {
+              "gnu-octave": {
+                "name": "GNU Octave",
+                "version": "11.3.0",
+                "license": "GPL-3.0-or-later",
+                "licenseUrl": "https://www.gnu.org/licenses/gpl-3.0.html",
+                "localLicense": "THIRD_PARTY_LICENSES.txt"
+              },
+              "rwl-octave-wasm": {
+                "name": "rwl/octave-wasm",
+                "copyright": "Copyright (C) 2025 Richard Lincoln",
+                "license": "BSD-3-Clause",
+                "licenseUrl": "https://opensource.org/license/bsd-3-clause",
+                "localLicense": "THIRD_PARTY_LICENSES.txt"
               }
-            ]
+            }
           }
           EOF
 
