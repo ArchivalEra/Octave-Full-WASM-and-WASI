@@ -288,3 +288,13 @@ build/wasi/out/
 !build/native/README.md
 !build/wasi/README.md
 !test/core/README.md
+!embed/
+!embed/*
+!cabi/
+!cabi/*
+!wasi/
+!wasi/*
+!test/core/
+!test/core/*
+!test/core/cases/
+!test/core/cases/*

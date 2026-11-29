@@ -1,0 +1,100 @@
+name: Release Cross-Platform & WASI Artifacts
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  build-native-cabi:
+    name: Build Native C-ABI (x86_64-unknown-linux-gnu)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Octave-Full-WASM-and-WASI
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            gfortran autoconf automake libtool bison flex gperf texinfo \
+            libopenblas-dev liblapack-dev libpcre2-dev libreadline-dev \
+            libfftw3-dev libsuitesparse-dev libarpack2-dev libqhull-dev \
+            libglpk-dev zlib1g-dev rapidjson-dev gnuplot-nox
+
+      - name: Build Octave 11.3.0 headless, liboctave_embed.a, and run test/core
+        run: sh cabi/build-octave.sh
+
+      - name: Package native C-ABI bundle
+        run: |
+          mkdir -p bundle/include bundle/lib artifacts
+          cp embed/oct_embed.h bundle/include/
+          cp build/native/out/liboctave_embed.a bundle/lib/
+          cp -r build/native/out/install/share/octave/11.3.0/m bundle/m
+          tar -czf artifacts/octave-cabi-x86_64-unknown-linux-gnu.tar.gz -C bundle .
+
+      - name: Upload native C-ABI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-cabi-x86_64-unknown-linux-gnu
+          path: artifacts/
+
+  publish-release:
+    name: Publish GitHub Release (Static-Contract v1.2)
+    needs: [build-native-cabi]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo for license & notices
+        uses: actions/checkout@v4
+
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Stage v1.2 LICENSE, THIRD_PARTY_LICENSES.txt, and rights.json (l1.0)
+        run: |
+          cp LICENSE dist/LICENSE
+          cp THIRD-PARTY-NOTICES.md dist/THIRD_PARTY_LICENSES.txt
+          cat > dist/rights.json <<'EOF'
+          {
+            "schema": "l1.0",
+            "license": {
+              "id": "AGPL-3.0-or-later",
+              "url": "https://www.gnu.org/licenses/agpl-3.0.html",
+              "file": "LICENSE"
+            },
+            "source": {
+              "url": "https://github.com/ArchivalEra/Octave-Full-WASM-and-WASI"
+            },
+            "third_party": [
+              {
+                "name": "GNU Octave & third-party numerical libraries",
+                "license": {
+                  "id": "GPL-3.0-or-later"
+                },
+                "notice": "THIRD_PARTY_LICENSES.txt"
+              }
+            ]
+          }
+          EOF
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: dist
+        run: |
+          rm -f SHA256SUMS.txt
+          sha256sum * > SHA256SUMS.txt
+
+      - name: Attach assets to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true

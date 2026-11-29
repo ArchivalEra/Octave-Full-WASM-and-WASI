@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "description": "Unified core functional test suite shared across Browser WASM, WASI (wasm32-wasip1), and Native C-ABI.",
+  "cases": [
+    {
+      "id": "basic_math",
+      "file": "cases/01_basic_math.m",
+      "category": "compute",
+      "expect_stdout_contains": ["CORE_PASS:basic_math"]
+    },
+    {
+      "id": "sparse_ode",
+      "file": "cases/02_sparse_ode.m",
+      "category": "compute",
+      "expect_stdout_contains": ["CORE_PASS:sparse_ode"]
+    },
+    {
+      "id": "json_eval",
+      "file": "cases/03_json_eval.m",
+      "category": "embed_api",
+      "expect_stdout_contains": ["CORE_PASS:json_eval"]
+    },
+    {
+      "id": "geometry_export",
+      "file": "cases/04_geometry_export.m",
+      "category": "graphics_data",
+      "expect_stdout_contains": ["CORE_PASS:geometry_export"]
+    },
+    {
+      "id": "fs_and_pwd",
+      "file": "cases/05_fs_and_pwd.m",
+      "category": "vfs",
+      "expect_stdout_contains": ["CORE_PASS:fs_and_pwd"]
+    }
+  ]
+}

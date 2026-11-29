@@ -147,24 +147,27 @@ python3 build/serve-coi.py --dir /mnt/hdd/octave-wasm-build/site --port 8761
 group                           files        bytes
 site/                             228     332.8 MB
 release/                           13     115.7 MB
-build/                            465       3.3 MB
-test/                             159       1.1 MB
+build/                            461       3.3 MB
+test/                             165       1.1 MB
 history/                           72    1010.1 KB
 zreflect/                          37     817.0 KB
 upstream-patches/                  20     435.1 KB
 bridge/                            20     303.5 KB
-(root)                             18     232.6 KB
+(root)                             18     232.7 KB
 vendor/                            21     123.5 KB
 reflect-local/                      3      95.2 KB
 docs/                              14      77.4 KB
 .githooks/                          6      57.8 KB
 .scratch/                          10      45.4 KB
-.github/                            5      23.9 KB
+.github/                            6      26.9 KB
 dist/                               2      23.8 KB
 questions/                          8      13.5 KB
 upstream/                          18       4.1 KB
+cabi/                               4       3.4 KB
+embed/                              2       3.2 KB
 .zcode/                             1       1.6 KB
-(total)                          1120     456.0 MB
+wasi/                               2        844 B
+(total)                          1131     456.1 MB
 ```
 
 逐文件清单：`git ls-files` —— 本块是摘要，README 因此保持可读。
