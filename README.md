@@ -167,7 +167,7 @@ history/                           72    1010.1 KB
 zreflect/                          34     773.2 KB
 upstream-patches/                  20     435.1 KB
 bridge/                            20     303.5 KB
-(root)                             16     224.7 KB
+(root)                             16     227.1 KB
 vendor/                            21     123.5 KB
 reflect-local/                      3      95.2 KB
 docs/                              14      77.4 KB
@@ -175,13 +175,13 @@ docs/                              14      77.4 KB
 .scratch/                          10      45.4 KB
 .github/                            6      27.6 KB
 dist/                               2      23.8 KB
-questions/                          8      13.5 KB
+questions/                         13      20.3 KB
 upstream/                          18       4.1 KB
 cabi/                               4       3.4 KB
 embed/                              2       3.2 KB
 .zcode/                             1       1.6 KB
 wasi/                               2        844 B
-(total)                          1125     456.0 MB
+(total)                          1130     456.0 MB
 ```
 
 Per-file listing: `git ls-files` — this block is a summary so the README stays readable.

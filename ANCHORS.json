@@ -70,6 +70,36 @@
       "settling": "不存在 —— 本工单第一交付物：产出一份脱离浏览器 DOM 与 Emscripten JS 胶水的单线程 `wasm32` WASI `.wasm` / 纯 C-ABI 静态库产物，并通过纯 C 宿主最小嵌入自证（`init`/`eval`/`eval_json`/`on_stdout`/`interrupt`/VFS/几何导出）",
       "sha256": "0b14535031e670935bb3c4f0f08b28d5989d96e54e59c62910c9e2fce5af46d0",
       "status": "ready-for-agent"
+    },
+    "questions/81-cleanup-gitignore-zcode-deadlinks.md": {
+      "body_sha256": "8465b01bcfadaa0513dc5704e74cf627f7d53c90e628f2944f5d6fa774d8b740",
+      "settling": "不存在 —— 本工单第一交付物：清理 [`.gitignore`](.gitignore)、`.zcode/`、`.video_agent/` 并修复全部已确认断链，且 `python3 zreflect/registry.py --run commit` 全绿",
+      "sha256": "410564156f29f9d0c93c06333d0fe03b166b65ba352f2cb659bdd7bd46d23202",
+      "status": "ready-for-agent"
+    },
+    "questions/82-ci-workflows-and-hooks-cleanup.md": {
+      "body_sha256": "aac980a6ea3e4fdbf8e6d7bf54faab89c8a4d9d4db0d4fb77c45661fbb73d6da",
+      "settling": "不存在 —— 本工单第一交付物：修复 `.github/workflows/{release,gates}.yml` 并将本地 pre-commit 专属检查纳入仓库受管脚本，消除重复渲染与死代码",
+      "sha256": "a7661e2e60b4343095d2477702910f0952029aa3dd37ed5b7077c06353bc6437",
+      "status": "ready-for-agent"
+    },
+    "questions/83-archive-legacy-72-build-scripts.md": {
+      "body_sha256": "db57f879791d5fdf240258cbe7b45efca52b1fb0a9c008480793824f120a450a",
+      "settling": "不存在 —— 本工单第一交付物：将 7.2.0 遗留构建脚本统一归档并清理 `build/recover*.sh`、`build/doctor.json` 与 `build/promote-webgl.sh` 中的过期路径",
+      "sha256": "3c3968d807a72b8415f1842ea1a35b99a2c58cac71becedf8a5c233e04005011",
+      "status": "ready-for-agent"
+    },
+    "questions/84-align-docs-and-wgsl-naming.md": {
+      "body_sha256": "063a94d04c254727589687f9f08ad025cbebd347bb927ca47d20659393b0c52b",
+      "settling": "不存在 —— 本工单第一交付物：清理文档中已退役的旧文件名与旧分支表述、统一 WGSL 示例页命名，并完成 `knobs.json` 剩余 `off` 门禁复核",
+      "sha256": "7aa954ac560334cd0184ec11e58fb0bd22fbcc0188fe9613f9ea5eb8bc3bac66",
+      "status": "ready-for-agent"
+    },
+    "questions/85-repo-layout-slimming-and-dedup.md": {
+      "body_sha256": "32294c8bc6ee9ad67c0d2250a27be15785b1bb1d14fefa05d966929cf1a02a3a",
+      "settling": "不存在 —— 本工单第一交付物：由维护者确认拆分边界后，消除 `site/` 与 `release/products/` 重复二进制并完成 `build/113/` 与 `test/` 分层",
+      "sha256": "a3546f4a2e45b1bf4edc67c95ed300564daa23164063ed1955a96163a86a9db1",
+      "status": "ready-for-human"
     }
   },
   "questions_dir": "questions",
