@@ -74,7 +74,6 @@ const EXCLUDED = [
   [/^site\/octave\.js$/, 'emcc 胶水（link-web.sh 产出）'],
   [/^site\/w64\/octave\.js$/, 'emcc 胶水（link-web.sh 的 w64 产物）'],
   // 引擎/包的第三方代码（产地 = provision-*.sh 逐件 sha 供给）
-  [/^site\/assets\/llvm\//, 'llvm-wasm 供给件（provision-llvm-wasm.sh）'],
   [/^site\/assets\/pyodide\//, 'pyodide 供给件（provision-pyodide.sh）'],
   [/^site\/assets\/pkg\//, 'build/assets.py bundle-pkg 生成的包（内含上游 .m 文本）'],
   [/^site\/assets\/m\//, 'build/assets.py bundle-m 生成的 m 资产'],
