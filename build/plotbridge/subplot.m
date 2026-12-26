@@ -30,11 +30,34 @@ function h = subplot (varargin)
   h = [];
 
 
-  s = __pstate__ ();
-
   if (nargin < 1)
     print_usage ();
   endif
+
+  ## Native handle/property/vector-index forms (including newplot.m's
+  ## subplot(rows, cols, idx, ca), subplot(hax), subplot(m, n, p, "align"|prop, val))
+  ## cannot be represented by the bridge's simplified panel grid.  When the real
+  ## renderer is active, forward them directly to core subplot instead of throwing
+  ## "Invalid call to subplot".
+  if (__pb_real_renderer__ ())
+    is_pos_only = (ischar (varargin{1}) && strcmpi (varargin{1}, "position") ...
+                   && nargin == 2);
+    is_mnp_only = (nargin == 1 && isnumeric (varargin{1}) && isscalar (varargin{1}) ...
+                   && varargin{1} >= 100 && varargin{1} == fix (varargin{1}));
+    is_grid_only = (nargin == 3 && isnumeric (varargin{1}) && isscalar (varargin{1}) ...
+                    && isnumeric (varargin{2}) && isscalar (varargin{2}) ...
+                    && isnumeric (varargin{3}) && isscalar (varargin{3}));
+    if (! (is_pos_only || is_mnp_only || is_grid_only))
+      if (nargout > 0)
+        h = __pb_core__ ("subplot", varargin{:});
+      else
+        __pb_core__ ("subplot", varargin{:});
+      endif
+      return;
+    endif
+  endif
+
+  s = __pstate__ ();
 
   if (ischar (varargin{1}))
     if (! strcmpi (varargin{1}, "position") || nargin < 2)
@@ -48,8 +71,15 @@ function h = subplot (varargin)
     s.panel_pos = pos;
     s = __pb_new_panel__ (s, pos, "");
     __pstate__ (s);
-    __pb_mirror__ ("subplot", varargin{:});
     h = 1;
+    if (nargout > 0)
+      hm = __pb_mirror__ ("subplot", varargin{:});
+      if (! isempty (hm))
+        h = hm;
+      endif
+    else
+      __pb_mirror__ ("subplot", varargin{:});
+    endif
     return;
   endif
 
@@ -88,5 +118,12 @@ function h = subplot (varargin)
   __pstate__ (s);
   h = 1;
 
-  __pb_mirror__ ("subplot", varargin{:});
+  if (nargout > 0)
+    hm = __pb_mirror__ ("subplot", varargin{:});
+    if (! isempty (hm))
+      h = hm;
+    endif
+  else
+    __pb_mirror__ ("subplot", varargin{:});
+  endif
 endfunction

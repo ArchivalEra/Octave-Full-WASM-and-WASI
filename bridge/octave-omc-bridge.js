@@ -52,8 +52,14 @@
     detail = d || '';
     // 让 UI/测试能观察到（只读语义；不暴露内部对象）
     try {
-      global.__octaveOmcBridge = { state: state, detail: detail };
-    } catch (e) { /* 无 window 环境（node 单测）忽略 */ }
+      if (global && typeof global === 'object') {
+        global.__octaveOmcBridge = { state: state, detail: detail };
+      }
+    } catch (e) {
+      if (typeof console !== 'undefined' && console.warn) {
+        console.warn('[omc-bridge] 写入 global.__octaveOmcBridge 失败:', e);
+      }
+    }
   }
 
   // ── ① 站点 → MEMFS + addpath ────────────────────────────────────────────────
@@ -139,8 +145,10 @@
       //   `Failed to resolve module specifier`）。用 new URL 对 base 归一化。
       ns = await import(/* webpackIgnore: true */ new URL(modUrl, global.location.href).href);
     } catch (e) {
-      setState(STATE.OMC_NOT_READY, 'ESM import 失败: ' + String(e && e.message || e));
-      return null;
+      let msg = 'ESM import 失败 (' + modUrl + '): ' + String(e && e.message || e);
+      if (typeof console !== 'undefined' && console.error) console.error('[omc-bridge] ' + msg, e);
+      setState(STATE.OMC_NOT_READY, msg);
+      throw new Error(msg);
     }
     let init = ns && ns.default;
     if (typeof init !== 'function') {
@@ -173,8 +181,10 @@
       g.__omc = omc;
       return omc;
     } catch (e) {
-      setState(STATE.OMC_NOT_READY, 'init() 失败: ' + String(e && e.message || e));
-      return null;
+      let msg = 'init() 失败: ' + String(e && e.message || e);
+      if (typeof console !== 'undefined' && console.error) console.error('[omc-bridge] ' + msg, e);
+      setState(STATE.OMC_NOT_READY, msg);
+      throw new Error(msg);
     }
   }
 
@@ -201,12 +211,27 @@
       omc: omc,
       writeFile: function (p, b) { M.FS.writeFile(p, b); },
       readFile: function (p) { return new TextDecoder().decode(M.FS.readFile(p)); },
-      exists: function (p) { try { M.FS.stat(p); return true; } catch (e) { return false; } },
+      exists: function (p) {
+        try {
+          M.FS.stat(p);
+          return true;
+        } catch (e) {
+          if (e && (e.errno === 44 || e.errno === 2 || /ENOENT|No such file/i.test(String(e.message || e)))) {
+            return false;
+          }
+          throw e;
+        }
+      },
       intervalMs: 50
     });
     // 协议两条落地文件先建好（桥的 serve 里也会建，这里双保险：缺它 `.m` 侧要多判分支）
-    try { M.FS.writeFile(OM_REQ, new Uint8Array(0)); } catch (e) { /* 已存在无妨 */ }
-    try { M.FS.writeFile(OM_RES, new Uint8Array(0)); } catch (e) { /* 同上 */ }
+    [OM_REQ, OM_RES].forEach(function (fp) {
+      try {
+        M.FS.writeFile(fp, new Uint8Array(0));
+      } catch (e) {
+        if (!(e && (e.errno === 17 || e.errno === 20 || /EEXIST|File exists/i.test(String(e.message || e))))) throw e;
+      }
+    });
     return OmcBridge;
   }
 
@@ -232,7 +257,12 @@
       setState(STATE.BRIDGE_NOT_ASSEMBLED, e0.message);
       memfsP = Promise.reject(e0);
       readyP = memfsP;
-      readyP.catch(function () {});                  // 别让未处理 rejection 冒出来
+      // 防止未 opt-in / 未挂 catch 的调用方触发 unhandledRejection，同时保留显式上下文日志。
+      readyP.catch(function (e) {
+        if (typeof console !== 'undefined' && console.warn) {
+          console.warn('[omc-bridge] ensure() 未就绪（state=' + state + '）:', e && e.message ? e.message : e);
+        }
+      });
       return readyP;
     }
     let base = opts.base || '';
@@ -242,7 +272,11 @@
       if (n === false) throw new Error(detail || 'MEMFS 装配失败');
       return n;
     });
-    memfsP.catch(function () {});                    // 上面同理
+    memfsP.catch(function (e) {
+      if (typeof console !== 'undefined' && console.warn) {
+        console.warn('[omc-bridge] memfs 装配失败（state=' + state + '）:', e && e.message ? e.message : e);
+      }
+    });
 
     readyP = (async function () {
       let n = await memfsP;                          // ①（已完成的直接过）
@@ -259,7 +293,11 @@
       setState(STATE.READY, n + ' 件已装配');
       return { ok: true, state: state, detail: detail, files: n, omc: omc, bridge: OmcBridge };
     })();
-    readyP.catch(function () {});                    // 调用方没 catch 也别吵
+    readyP.catch(function (e) {
+      if (typeof console !== 'undefined' && console.warn) {
+        console.warn('[omc-bridge] readyP 失败（state=' + state + '）:', e && e.message ? e.message : e);
+      }
+    });
     return readyP;
   }
 

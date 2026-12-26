@@ -1,0 +1,543 @@
+--- a/libgnu/getdtablesize.c
++++ b/libgnu/getdtablesize.c
+@@ -1,3 +1,8 @@
++#ifdef __wasi__
++#include <config.h>
++#include <unistd.h>
++int getdtablesize (void) { return 1024; }
++#else
+ /* getdtablesize() function: Return maximum possible file descriptor value + 1.
+    Copyright (C) 2008-2025 Free Software Foundation, Inc.
+    Written by Bruno Haible <bruno@clisp.org>, 2008.
+@@ -119,3 +124,5 @@
+ }
+ 
+ #endif
++
++#endif
+--- a/libgnu/glob.c
++++ b/libgnu/glob.c
+@@ -41,8 +41,11 @@
+ # define WINDOWS32
+ #endif
+ 
+-#ifndef WINDOWS32
++#if !defined WINDOWS32 && !defined __wasi__
+ # include <pwd.h>
++#elif defined __wasi__
++struct passwd { char *pw_name; char *pw_dir; };
++static inline struct passwd *getpwnam (const char *n) { (void)n; return 0; }
+ #endif
+ 
+ #include <errno.h>
+--- a/libgnu/mktime.c
++++ b/libgnu/mktime.c
+@@ -1,3 +1,7 @@
++#ifdef __wasi__
++/* wasi32 tzset stub */
++static inline void tzset (void) {}
++#endif
+ /* Convert a 'struct tm' to a time_t value.
+    Copyright (C) 1993-2025 Free Software Foundation, Inc.
+    This file is part of the GNU C Library.
+--- a/libgnu/sigaction.c
++++ b/libgnu/sigaction.c
+@@ -51,7 +51,7 @@
+    with this module should stick with only sigaction().  */
+ 
+ /* Check some of our assumptions.  */
+-#if defined SIGCHLD || defined HAVE_SIGALTSTACK || defined HAVE_SIGINTERRUPT
++#if (defined SIGCHLD || defined HAVE_SIGALTSTACK || defined HAVE_SIGINTERRUPT) && !defined __wasi__
+ # error "Revisit the assumptions made in the sigaction module"
+ #endif
+ 
+--- a/libgnu/signal.in.h
++++ b/libgnu/signal.in.h
+@@ -252,7 +252,7 @@
+ #  endif
+ 
+ /* This code supports only 32 signals.  */
+-#  if !GNULIB_defined_verify_NSIG_constraint
++#  if !GNULIB_defined_verify_NSIG_constraint && !defined(__wasi__)
+ typedef int verify_NSIG_constraint[NSIG <= 32 ? 1 : -1];
+ #   define GNULIB_defined_verify_NSIG_constraint 1
+ #  endif
+--- a/libgnu/sigprocmask.c
++++ b/libgnu/sigprocmask.c
+@@ -183,7 +183,11 @@
+ int
+ sigfillset (sigset_t *set)
+ {
++#ifdef __wasi__
++  *set = (~(sigset_t)0) & ~ SIGABRT_COMPAT_MASK;
++#else
+   *set = ((2U << (NSIG - 1)) - 1) & ~ SIGABRT_COMPAT_MASK;
++#endif
+   return 0;
+ }
+ 
+--- a/libgnu/time_rz.c
++++ b/libgnu/time_rz.c
+@@ -1,3 +1,7 @@
++#ifdef __wasi__
++/* wasi32 tzset stub */
++static inline void tzset (void) {}
++#endif
+ /* Time zone functions such as tzalloc and localtime_rz
+ 
+    Copyright 2015-2025 Free Software Foundation, Inc.
+--- a/libinterp/corefcn/oct-procbuf.cc
++++ b/libinterp/corefcn/oct-procbuf.cc
+@@ -100,7 +100,7 @@
+ 
+   return this;
+ 
+-#elif defined (HAVE_UNISTD_H)
++#elif defined (HAVE_UNISTD_H) && ! defined (__wasi__)
+ 
+   int pipe_fds[2];
+ 
+--- a/libinterp/corefcn/sysdep.cc
++++ b/libinterp/corefcn/sysdep.cc
+@@ -736,8 +736,13 @@
+     }
+ 
+ #else
++#ifdef __wasi__
++  (void) command; (void) mode;
++  return nullptr;
++#else
+   return ::popen (command, mode);
+ #endif
++#endif
+ }
+ 
+ int
+@@ -774,8 +779,13 @@
+     return ::_pclose (f);
+ 
+ #else
++#ifdef __wasi__
++  (void) f;
++  return -1;
++#else
+   return ::pclose (f);
+ #endif
++#endif
+ }
+ 
+ // Read one character from the terminal.
+--- a/liboctave/system/file-ops.cc
++++ b/liboctave/system/file-ops.cc
+@@ -977,6 +977,16 @@
+     }
+   else if (retval.compare (0, 4, R"(\\?\)") == 0)
+     retval = retval.erase (0, 4);
++#elif defined (__wasi__)
++  sys::file_stat fs (name);
++  if (fs.exists ())
++    {
++      retval = sys::env::make_absolute (name);
++      while (retval.size () > 1 && retval.back () == '/')
++        retval.pop_back ();
++    }
++  else
++    msg = fs.error ();
+ #else
+   char *tmp = octave_canonicalize_file_name_wrapper (name.c_str ());
+ 
+--- a/liboctave/wrappers/async-system-wrapper.c
++++ b/liboctave/wrappers/async-system-wrapper.c
+@@ -92,12 +92,17 @@
+ 
+ #else
+ 
++#ifdef __wasi__
++  (void) cmd;
++  retval = -1;
++#else
+   pid_t pid = fork ();
+ 
+   if (pid == 0)
+     execl (SHELL_PATH, "sh", "-c", cmd, (char *) (0));
+   else
+     retval = pid;
++#endif
+ 
+ #endif
+ 
+--- a/liboctave/wrappers/cxx-signal-helpers.cc
++++ b/liboctave/wrappers/cxx-signal-helpers.cc
+@@ -163,7 +163,7 @@
+ #endif
+ }
+ 
+-#if ! defined (__WIN32__) || defined (__CYGWIN__)
++#if (! defined (__WIN32__) || defined (__CYGWIN__)) && ! defined (__wasi__)
+ 
+ static void *
+ signal_watcher (void *arg)
+@@ -192,7 +192,7 @@
+ void
+ octave_create_interrupt_watcher_thread (octave_sig_handler *handler)
+ {
+-#if ! defined (__WIN32__)
++#if ! defined (__WIN32__) && ! defined (__EMSCRIPTEN__) && ! defined (__wasi__)
+   pthread_t sighandler_thread_id;
+ 
+   if (pthread_create (&sighandler_thread_id, 0, signal_watcher,
+--- a/liboctave/wrappers/octave-popen2.c
++++ b/liboctave/wrappers/octave-popen2.c
+@@ -1,3 +1,13 @@
++#ifdef __wasi__
++#include <config.h>
++#include "octave-popen2.h"
++#include <string.h>
++pid_t octave_popen2 (const char *cmd, char *const *args, bool sync_mode, int *fildes, const char **errmsg) {
++  (void) cmd; (void) args; (void) sync_mode; (void) fildes;
++  if (errmsg) *errmsg = "popen2: not supported on WASI";
++  return -1;
++}
++#else
+ ////////////////////////////////////////////////////////////////////////
+ //
+ // Copyright (C) 2016-2026 The Octave Project Developers
+@@ -286,3 +296,5 @@
+ }
+ 
+ #endif
++
++#endif
+--- a/liboctave/wrappers/pwd-wrappers.c
++++ b/liboctave/wrappers/pwd-wrappers.c
+@@ -34,6 +34,7 @@
+ #  include <pwd.h>
+ #endif
+ 
++#include <stddef.h>
+ #include "pwd-wrappers.h"
+ 
+ struct passwd *octave_getpwent_wrapper (void)
+--- a/liboctave/wrappers/stat-wrappers.c
++++ b/liboctave/wrappers/stat-wrappers.c
+@@ -81,7 +81,12 @@
+ int
+ octave_umask_wrapper (mode_t mode)
+ {
++#ifdef __wasi__
++  (void) mode;
++  return 0;
++#else
+   return umask (mode);
++#endif
+ }
+ 
+ static inline void
+--- a/liboctave/wrappers/time-wrappers.c
++++ b/liboctave/wrappers/time-wrappers.c
+@@ -131,6 +131,12 @@
+       *sys_sec = ru.ru_stime.tv_sec;
+       *sys_usec = ru.ru_stime.tv_usec;
+ 
++#ifdef __wasi__
++      *maxrss = 0; *ixrss = 0; *idrss = 0; *isrss = 0;
++      *minflt = 0; *majflt = 0; *nswap = 0; *inblock = 0;
++      *oublock = 0; *msgsnd = 0; *msgrcv = 0; *nsignals = 0;
++      *nvcsw = 0; *nivcsw = 0;
++#else
+       *maxrss = ru.ru_maxrss;
+       *ixrss = ru.ru_ixrss;
+       *idrss = ru.ru_idrss;
+@@ -145,6 +151,7 @@
+       *nsignals = ru.ru_nsignals;
+       *nvcsw = ru.ru_nvcsw;
+       *nivcsw = ru.ru_nivcsw;
++#endif
+     }
+ 
+   return status;
+--- a/liboctave/wrappers/unistd-wrappers.c
++++ b/liboctave/wrappers/unistd-wrappers.c
+@@ -33,6 +33,9 @@
+ #endif
+ 
+ #include <stdio.h>
++#ifdef __wasi__
++#  include <stdlib.h>
++#endif
+ 
+ #include <sys/types.h>
+ #include <unistd.h>
+@@ -172,7 +175,12 @@
+ 
+ #else
+ 
++#ifdef __wasi__
++  (void) file; (void) argv;
++  return -1;
++#else
+   return execv (file, argv);
++#endif
+ 
+ #endif
+ }
+@@ -183,8 +191,13 @@
+ #if defined (OCTAVE_USE_WINDOWS_API)
+   return execvp (file, (const char *const *) argv);
+ #else
++#ifdef __wasi__
++  (void) file; (void) argv;
++  return -1;
++#else
+   return execvp (file, argv);
+ #endif
++#endif
+ }
+ 
+ pid_t
+@@ -225,6 +238,24 @@
+       free (retval);
+       return nm;
+     }
++#elif defined (__wasi__)
++#  undef getcwd
++  extern char *getcwd (char *, size_t);
++  if (nm == NULL && len == 0)
++    {
++      size_t sz = 4096;
++      char *buf = (char *) malloc (sz);
++      if (! buf)
++        return NULL;
++      char *res = getcwd (buf, sz);
++      if (! res)
++        {
++          free (buf);
++          return NULL;
++        }
++      return res;
++    }
++  return getcwd (nm, len);
+ #else
+   return getcwd (nm, len);
+ #endif
+--- a/liboctave/wrappers/wait-wrappers.c
++++ b/liboctave/wrappers/wait-wrappers.c
+@@ -33,13 +33,36 @@
+ #endif
+ 
+ #include <sys/types.h>
++#ifndef __wasi__
+ #include <sys/wait.h>
++#endif
+ 
+ #if defined (__WIN32__) && ! defined (__CYGWIN__)
+ #  include <windows.h>
+ #endif
+ 
+ #include "wait-wrappers.h"
++#ifndef WTERMSIG
++#  define WTERMSIG(x) 0
++#endif
++#ifndef WSTOPSIG
++#  define WSTOPSIG(x) 0
++#endif
++#ifndef WIFSTOPPED
++#  define WIFSTOPPED(x) 0
++#endif
++#ifndef WIFSIGNALED
++#  define WIFSIGNALED(x) 0
++#endif
++#ifndef WIFEXITED
++#  define WIFEXITED(x) 1
++#endif
++#ifndef WEXITSTATUS
++#  define WEXITSTATUS(x) ((x) & 0xff)
++#endif
++#ifndef WCOREDUMP
++#  define WCOREDUMP(x) 0
++#endif
+ 
+ #if ! defined (WCONTINUE)
+ #  define WCONTINUE 0
+@@ -98,8 +121,13 @@
+   return retval;
+ 
+ #else
++#ifdef __wasi__
++  (void) pid; (void) statusp; (void) options;
++  return -1;
++#else
+   return waitpid (pid, statusp, options);
+ #endif
++#endif
+ }
+ 
+ int
+--- a/src/mkoctfile.in.cc
++++ b/src/mkoctfile.in.cc
+@@ -1100,6 +1100,11 @@
+             {
+               fo.open (dfile.c_str ());
+             }
++#elif defined (__wasi__)
++          std::cerr << "mkoctfile: popen is unsupported on wasm32-wasip1" << std::endl;
++          FILE *fd = nullptr;
++          std::ofstream fo (dfile.c_str ());
++          return 1;
+ #else
+           FILE *fd = popen (cmd.c_str (), "r");
+ 
+@@ -1123,7 +1128,9 @@
+               else
+                 fo << line << std::endl;
+             }
++#ifndef __wasi__
+           pclose (fd);
++#endif
+           fo.close ();
+         }
+ 
+@@ -1160,6 +1167,11 @@
+             {
+               fo.open (dfile.c_str ());
+             }
++#elif defined (__wasi__)
++          std::cerr << "mkoctfile: popen is unsupported on wasm32-wasip1" << std::endl;
++          FILE *fd = nullptr;
++          std::ofstream fo (dfile.c_str ());
++          return 1;
+ #else
+           FILE *fd = popen (cmd.c_str (), "r");
+ 
+@@ -1183,7 +1195,9 @@
+               else
+                 fo << line << std::endl;
+             }
++#ifndef __wasi__
+           pclose (fd);
++#endif
+           fo.close ();
+         }
+ 
+--- a/liboctave/wrappers/dirent-wrappers.c
++++ b/liboctave/wrappers/dirent-wrappers.c
+@@ -39,6 +39,10 @@
+ void *
+ octave_opendir_wrapper (const char *dname)
+ {
++#ifdef __wasi__
++#  undef opendir
++  extern DIR *opendir (const char *);
++#endif
+   return opendir (dname);
+ }
+ 
+--- a/liboctave/util/oct-mutex.cc
++++ b/liboctave/util/oct-mutex.cc
+@@ -107,6 +107,28 @@
+   return (GetCurrentThreadId () == thread_id);
+ }
+ 
++#elif defined (__wasi__)
++
++class single_thread_mutex : public base_mutex
++{
++public:
++  single_thread_mutex () : base_mutex () { }
++  void lock () { }
++  void unlock () { }
++  bool try_lock () { return true; }
++};
++
++void
++thread::init ()
++{
++}
++
++bool
++thread::is_thread ()
++{
++  return true;
++}
++
+ #elif defined (HAVE_PTHREAD_H)
+ 
+ class pthread_mutex : public base_mutex
+@@ -171,6 +193,8 @@
+ {
+ #if defined (OCTAVE_USE_WINDOWS_API)
+   return new w32_mutex ();
++#elif defined (__wasi__)
++  return new single_thread_mutex ();
+ #elif defined (HAVE_PTHREAD_H)
+   return new pthread_mutex ();
+ #else
+--- a/libinterp/corefcn/oct-stream.h
++++ b/libinterp/corefcn/oct-stream.h
+@@ -140,6 +140,7 @@
+   {
+     if (is_open ())
+       {
++        clear_converter_stream ();
+         m_open_state = false;
+         do_close ();
+       }
+@@ -186,6 +187,11 @@
+ 
+   OCTINTERP_API void clearerr ();
+ 
++  // Flush and destroy any encoding-conversion wrapper before derived
++  // stream buffers are freed.
++
++  OCTINTERP_API void clear_converter_stream ();
++
+ private:
+ 
+   // The permission bits for the file.  Should be some combination of
+--- a/libinterp/corefcn/oct-stream.cc
++++ b/libinterp/corefcn/oct-stream.cc
+@@ -4045,9 +4045,17 @@
+ #  pragma GCC diagnostic pop
+ #endif
+ 
+-base_stream::~base_stream ()
++void
++base_stream::clear_converter_stream ()
+ {
++  m_conv_ostream.reset ();
+   delete m_converter;
++  m_converter = nullptr;
++}
++
++base_stream::~base_stream ()
++{
++  clear_converter_stream ();
+ }
+ 
+ std::ostream *
+--- a/libinterp/corefcn/oct-stdstrm.h
++++ b/libinterp/corefcn/oct-stdstrm.h
+@@ -104,7 +104,11 @@
+ 
+ protected:
+ 
+-  ~tstdiostream () { delete m_stream; }
++  ~tstdiostream ()
++  {
++    clear_converter_stream ();
++    delete m_stream;
++  }
+ 
+   //--------
+ 
+--- a/libinterp/corefcn/oct-fstrm.h
++++ b/libinterp/corefcn/oct-fstrm.h
+@@ -74,7 +74,7 @@
+ 
+ protected:
+ 
+-  ~fstream () = default;
++  ~fstream () { clear_converter_stream (); }
+ 
+ private:
+ 

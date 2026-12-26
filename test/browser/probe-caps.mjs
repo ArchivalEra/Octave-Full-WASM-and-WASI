@@ -69,8 +69,7 @@ if (caps) {
     check(a.verdict === 'ok', '★ B1 身份证 `verdict === "ok"`（可部署的那一档）', JSON.stringify(a));
     // ★ B6 双档（2026-09-27）：这个"精确值"是**基础档**的实测值（台账 `wasm_v128`）。
     //   w64 是另一份产物、v128 也不同（台账 `w64_v128`）⇒ 精确值只在基础档那侧断言，
-    //   w64 那侧断 `> 0` 并把实际值打出来（它的精确值由 `relink.sh verify w64` 与
-    //   `check-deploy-sha.sh` 在**产物层**核）—— 否则探针会把正确的线程档判红（实测踩到）。
+    //   精确值只在基础档那侧断言，wasm64 那侧断 `> 0` 并把实际值打出来。
     if (caps.lane === 'w64' || caps.lane === 'w64-threads') {   // threads/w64-base 双死档
       check(a.simd === true && typeof a.v128 === 'number' && a.v128 > 0,
             '★ B2（车道档）`simd=true` 且 `v128>0`（精确值见台账）',
@@ -83,7 +82,7 @@ if (caps) {
     check(a.jspiEntry === true, 'B4 `jspiEntry === true`（B 姿势导出在）', a.jspiEntry);
   } else {
     check(false, '★ B 站点上有身份证（`octave.build.json`）⇒ artifact 不该是 null',
-      '（把产物身份证同步到站点：`promote-webgl.sh` 会一起拷；或先跑 relink.sh）');
+      '（先跑 relink.sh 并把 octave.build.json 同步到站点）');
   }
 }
 check(errs.length === 0, 'C0 全程无 pageerror', errs.length ? errs.slice(0, 2).join(' // ') : '(无)');

@@ -1384,7 +1384,7 @@
    "note": "契约方校验器对含 br 的真产物对盘核验 PASS 数（FAIL 必须 0）"
   },
   "make_release_selftest_pass": {
-   "value": 29,
+   "value": 31,
    "source": "build/make-release.py",
    "measured_at": "2026-12-26T12:16:12+0800",
    "first_seen": "2026-11-10",
@@ -1392,7 +1392,7 @@
    "note": "release 生成器自证 PASS 数（含 br 阈值正反用例；缺编码器/verdict≠ok 必报）"
   },
   "release_lanes_selftest_pass": {
-   "value": 29,
+   "value": 31,
    "source": "build/make-release.py",
    "measured_at": "2026-12-26T12:16:12+0800",
    "first_seen": "2026-11-10",

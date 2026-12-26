@@ -242,6 +242,23 @@ def checks(man, lane, assets_dir, exists=os.path.exists, sha_of=None,
     return bad
 
 
+def lane_wasm_candidates(site, lane_name):
+    """返回车道 octave.wasm 的候选路径（优先单名规范目录 wasm64/）。"""
+    names = []
+    if lane_name == "w64":
+        names.append("wasm64")
+    names.append(lane_name)
+    names.append("%s-out" % lane_name)
+    seen = set()
+    out = []
+    for n in names:
+        if n in seen:
+            continue
+        seen.add(n)
+        out.append(os.path.join(site, n, "octave.wasm"))
+    return out
+
+
 def _one(vals):
     """烤进去的前缀只允许一种（多种 ⇒ 不知道按哪个改口 ⇒ 返回 None 让调用方 FATAL）。"""
     return vals[0] if vals and len(vals) == 1 else None
@@ -279,10 +296,7 @@ def main(argv):
     #   `<前缀>/share/octave/11.3.0/etc/...` 的数据资产必须跟着档走（见 `baked_prefix` 的注释）。
     _OCTAVE_WASM = "octave.wasm"
     mf = _one(baked_prefix(os.path.join(site, _OCTAVE_WASM)))
-    cand_paths = [
-        os.path.join(site, lane_name, _OCTAVE_WASM),
-        os.path.join(site, "%s-out" % lane_name, _OCTAVE_WASM),
-    ]
+    cand_paths = lane_wasm_candidates(site, lane_name)
     mt = None
     for cand in cand_paths:
         if os.path.exists(cand):
@@ -297,7 +311,7 @@ def main(argv):
         print("FATAL: 基础清单里有 install 前缀的挂载，但读不到两档产物烤的前缀"
               "（基础 %r / 车道 %r）" % (mf, mt), file=sys.stderr)
         print("       找的是：%s 与 %s" % (os.path.join(site, _OCTAVE_WASM),
-                                          os.path.join(site, lane_name, _OCTAVE_WASM)), file=sys.stderr)
+                                          " / ".join(cand_paths)), file=sys.stderr)
         return 2
     if mf and mt:
         print("   产物烤的前缀：基础 %s / 车道 %s" % (mf, mt))
@@ -436,6 +450,11 @@ CASES = [
     ("★ w64 档：checks 正常清单不报", lambda: not checks(
         _man_synced(), build_lane_manifest(_man_synced(), "/tmp", _SHA, lane_name="w64")[0],
         "/tmp", _ALL, _SHA, lane_name="w64")),
+    ("★ w64 档：lane_wasm_candidates 优先 wasm64/octave.wasm", lambda: lane_wasm_candidates("/site", "w64") == [
+        "/site/wasm64/octave.wasm",
+        "/site/w64/octave.wasm",
+        "/site/w64-out/octave.wasm",
+    ]),
 ]
 
 

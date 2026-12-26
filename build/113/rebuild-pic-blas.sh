@@ -65,7 +65,7 @@ build_libf2c () {
       # 我们用的是默认 4 字节 Fortran INTEGER，编进来会 ABI 不一致（与 build-deps.sh 同）。
       main.c|arithchk.c|pow_qq.c|qbitbits.c|qbitshft.c|ftell64_.c) continue ;;
     esac
-    $EMF77_EMCC -O2 -fPIC -Wno-implicit-function-declaration -Wno-implicit-int \
+    $EMF77_EMCC -O2 -fPIC -DIEEE_COMPLEX_DIVIDE -Wno-implicit-function-declaration -Wno-implicit-int \
         -DNON_UNIX_STDIO -I. -c "$c" -o "${c%.c}.pic.o"
     objs+=("${c%.c}.pic.o")
   done

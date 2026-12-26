@@ -6,7 +6,6 @@
 # 为什么有它（实测，见 `build/113/PLAN-arch.md` §2 F1 与架构评审 §0）：
 #   本仓约 20 个检查器里，**只有 1 个**能证明自己会红；其余闸门的"可证伪性"只以散文记在
 #   HANDOFF/PLAN/HISTORY 里 ⇒ "闸门自己坏了"这件事**没有任何东西会响**。实测到的空转：
-#     · `check-site-parity.sh`：三处站点同时缺 `VERSION` ⇒ 三列都是 `(缺)` ⇒ 报"完全一致"；
 #     · `check-build-manifest.py`：`declared == {}` ⇒ 给出 `verdict:"ok"`；
 #     · `glue-selftest`：`0/0` 算"全过"；
 #     · `check-consistency.py` 启动清单块：正则一改就匹配 0 个名字，而"0 个都合规"恒真。
@@ -28,7 +27,6 @@ cat >"$LIST" <<'EOF'
 .githooks/check-consistency.py --selftest
 .githooks/check-readiness-pattern.py --selftest
 .githooks/update-readme.py --selftest
-build/check-site-parity.sh --selftest
 build/check_m.py --selftest
 build/serve-coi.py --selftest
 build/113/check-build-manifest.py --selftest
@@ -68,9 +66,8 @@ build/113/gen-f77-wrappers.py --selftest
 build/113/relink.sh --selftest
 build/lib/sweep_select.py --selftest
 build/113/lane-pick-selftest.mjs --selftest
-build/promote-pages.sh --selftest
-build/promote-w64-lane.sh --selftest
 build/gen-lanes.sh --selftest
+build/assemble-site.sh --selftest
 build/make-dist.sh --selftest
 build/113/provision-emsdk.sh --selftest
 build/113/provision-pyodide.sh --selftest

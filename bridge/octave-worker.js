@@ -153,8 +153,15 @@ let core = createOctaveCore({
     doc: self.document,                        // 上面那个最小 shim
     assets: function (mod, b, isReady) { return createOctaveAssets(mod, b, isReady); },
     onReady: function (e) {
-      st.ready = true; booted = true;
-      send(e ? { kind: 'ready', warn: String(e.message || e) } : { kind: 'ready' });
+      if (e) {
+        st.ready = false;
+        st.bootError = e;
+        send({ kind: 'fatal', err: String((e && e.message) || e) });
+        return;
+      }
+      st.ready = true;
+      booted = true;
+      send({ kind: 'ready' });
     },
   },
 });

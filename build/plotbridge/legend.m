@@ -22,6 +22,28 @@ function [h_out, obj_out, plot_out, labels_out] = legend (varargin)
   plot_out = [];
   labels_out = [];
 
+  ## When the real renderer is active, native handle forms (e.g. fplot's
+  ## legend(hax, "show")) and zero-arg queries (hl = legend()) must go straight
+  ## to core legend so real legend handles are created/returned.  Invalid numeric
+  ## args like legend(5, "a") fail __pb_axes_arg__ and still hit the bridge error.
+  if (__pb_real_renderer__ () && ...
+      ((nargin > 0 && __pb_axes_arg__ (varargin{1})) || ...
+       (nargin == 0 && nargout > 0)))
+    switch (nargout)
+      case 0
+        __pb_core__ ("legend", varargin{:});
+      case 1
+        h_out = __pb_core__ ("legend", varargin{:});
+      case 2
+        [h_out, obj_out] = __pb_core__ ("legend", varargin{:});
+      case 3
+        [h_out, obj_out, plot_out] = __pb_core__ ("legend", varargin{:});
+      otherwise
+        [h_out, obj_out, plot_out, labels_out] = __pb_core__ ("legend", varargin{:});
+    endswitch
+    return;
+  endif
+
   s = __pstate__ ();
   ## 标签/位置的拆分下沉到纯 helper（可在宿主 `%!test`，见 __pb_legend_args__.m）。
   ## ★ 以前这里把**每一个**非 "Location" 的参数都当标签 —— `legend(h, "a")`（核心的句柄
@@ -29,5 +51,18 @@ function [h_out, obj_out, plot_out, labels_out] = legend (varargin)
   [labels, loc] = __pb_legend_args__ (varargin);
   s.legend = labels; s.legloc = loc;
   __pstate__ (s);
-  __pb_mirror__ ("legend", varargin{:});
+  if (__pb_real_renderer__ () && nargout > 0)
+    switch (nargout)
+      case 1
+        h_out = __pb_core__ ("legend", varargin{:});
+      case 2
+        [h_out, obj_out] = __pb_core__ ("legend", varargin{:});
+      case 3
+        [h_out, obj_out, plot_out] = __pb_core__ ("legend", varargin{:});
+      otherwise
+        [h_out, obj_out, plot_out, labels_out] = __pb_core__ ("legend", varargin{:});
+    endswitch
+  else
+    __pb_mirror__ ("legend", varargin{:});
+  endif
 endfunction

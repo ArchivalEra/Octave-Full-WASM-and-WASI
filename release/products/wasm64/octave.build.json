@@ -2,7 +2,7 @@
  "schema": 1,
  "tool": {
   "name": "link-web.sh",
-  "script_sha256": "2e1149d953cabfa206c006fa85abeba3b413a9dabb11a7188926e3efacc79904",
+  "script_sha256": "08a8131659f4379190f4b530478c91c606e29096f7bf828791056ca0fcfc7abb",
   "emcc": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.12 (5488e0871d46d19a3209988190fa6a653126256f)",
   "manifest_writer": {
    "name": "write-build-manifest.py",
@@ -10,8 +10,8 @@
   }
  },
  "build": {
-  "when": "2026-12-26T04:33:42+0000",
-  "out": "/src/websrc/wasm64-release-out",
+  "when": "2026-12-26T12:00:58+0000",
+  "out": "/src/websrc/wasm64-parity-out",
   "mode": "wasm64"
  },
  "declared": {
@@ -71,23 +71,23 @@
   "preload_atftp_misplaced": false,
   "files": {
    "octave.wasm": {
-    "sha256": "19e2d367364697aa149ca6b30783583c84de52487c33945016fbf37835e1d94a",
-    "bytes": 30512886
+    "sha256": "9e618d2b6e557ba66f1b51adee887c538957cb661598ac47c33f328d34210f19",
+    "bytes": 30512993
    },
    "octave.js": {
-    "sha256": "2921be31026ff27e56583bda01ae83882d0458c5631f581e3f079d962d2294d0",
-    "bytes": 517716
+    "sha256": "c983ba4cbc0cb727d4e7c7811622fe87d570f4ece98e5ee1212728f2584bc994",
+    "bytes": 517578
    },
    "octave.data": {
-    "sha256": "0ee2fca153b13b6ae1d93cd74e2fc77182d08fba98658f7eb1b266ccde445883",
-    "bytes": 9712192
+    "sha256": "b58ce6df6ba64cf5adbc286b47af89e0428db3cc57a6efbeb3d9e7939b10cf2e",
+    "bytes": 9709575
    }
   }
  },
  "inputs": {
   "link_web_sh": {
    "path": "/src/bin/link-web.sh",
-   "sha256": "2e1149d953cabfa206c006fa85abeba3b413a9dabb11a7188926e3efacc79904"
+   "sha256": "08a8131659f4379190f4b530478c91c606e29096f7bf828791056ca0fcfc7abb"
   },
   "blas": {
    "resolved_dir": "/src/deps-w64/lapack-simd/lib",
@@ -120,7 +120,7 @@
  "verdict": "ok",
  "mismatches": [],
  "checked": {
-  "when": "2026-12-26T04:33:42+0000",
+  "when": "2026-12-26T12:00:58+0000",
   "by": "check-build-manifest.py",
   "script_sha256": "08b29d6f6c7293e968c2580b8c0e3917d9a8a7f84423bf459c59214cf87d271d"
  }

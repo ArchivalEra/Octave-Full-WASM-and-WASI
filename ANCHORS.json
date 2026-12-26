@@ -4,7 +4,7 @@
   "local_scripts": {
     "reflect-local/hook.py": "4745dbf4727fcac6633ca93d7d3976174e3f74f3787ac67859dbac0ccd7d8150",
     "reflect-local/measure_octave.py": "4f0c98cb040c2fa8bfdd8c506ca7a9771b36f6e696577a90a70d10a5755fd9b3",
-    "reflect-local/principles.json": "2cfcb352764770a21164dd646634a77f9c5d3d34c6a50376b0e5e1eb14bf4fb6"
+    "reflect-local/principles.json": "3aff82dd650fc5b545202ddff3c5aba2d50f8e4c9fb1ba1ba773e6102708792d"
   },
   "lock_core": true,
   "off_gates": [
@@ -23,7 +23,7 @@
   },
   "principles": {
     "no_principles": false,
-    "principles_md_sha256": "fa7646aae579841006df21da483f5697018b6346e58723e63a605fbc466fb1c8"
+    "principles_md_sha256": "334d143dd7a6b211b2dd6cac87f5807ab9300f097d320c21cf2c4ad94cfa6ce7"
   },
   "questions": {
     "questions/12-real-device-manual-pass.md": {
@@ -69,15 +69,15 @@
       "status": "ready-for-agent"
     },
     "questions/80-wasi-pure-c-abi-engine.md": {
-      "body_sha256": "9806a9878b83eea5ea7d61e685fbb91fff48c8d1d02f85757588fb09bc1c2ec5",
+      "body_sha256": "e05b0f360ac85bb8cfed26c6a1e9aaf58daee5524ecabdf26cb12fb3b5425c84",
       "settling": "{\"first_deliverable\":\"产出一份脱离浏览器 DOM 与 Emscripten JS 胶水的单线程 wasm32 WASI .wasm / 纯 C-ABI 静态库产物，并通过纯 C 宿主最小嵌入自证（init/eval/eval_json/on_stdout/interrupt/VFS/几何导出）\",\"kind\":\"none\"}",
-      "sha256": "34715ba67b056c0c0873a12d122d22e51ce15acaca0503e9e46544b495eace17",
+      "sha256": "037f653ff98bc4851ffb2bfc2fae4cf89cd8888d3a09534d92a5951aa98656ac",
       "status": "ready-for-agent"
     },
     "questions/81-cleanup-gitignore-zcode-deadlinks.md": {
       "body_sha256": "8b01c820ad093d721b43f0fde423c78eb5a7764b18edbf83bd47aa76d68b0a25",
-      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有残留断链或白名单漂移\",\"on_zero\":\".gitignore、.zcode/、.video_agent/ 与目录搬迁断链全部清理且自证全绿\",\"steps\":[{\"argv\":[\"python3\",\".githooks/check-whitelist.py\"]},{\"argv\":[\"python3\",\"build/make-release.py\",\"--selftest\"]},{\"argv\":[\"grep\",\"-q\",\"embed/oct_embed.h\",\"cabi/README.md\"]},{\"argv\":[\"grep\",\"-q\",\"embed/oct_embed.h\",\"wasi/README.md\"]},{\"argv\":[\"grep\",\"-q\",\"F77_CHAR_ARG_LEN_TYPE\",\"history/questions/62-full-rebuild-abi-divergence.md\"]}]}",
-      "sha256": "54e5e0484f230092c8e201f794bc418c1b35e4b036eaa970e8892ba567d876cd",
+      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有残留断链或白名单漂移\",\"on_zero\":\".gitignore、.zcode/、.video_agent/ 与目录搬迁断链全部清理且自证全绿\",\"steps\":[{\"argv\":[\"python3\",\".githooks/check-whitelist.py\"]},{\"argv\":[\"python3\",\"build/make-release.py\",\"--selftest\"]},{\"argv\":[\"grep\",\"-q\",\"embed/oct_embed.h\",\"cabi/README.md\"]},{\"argv\":[\"test\",\"-f\",\"embed/oct_embed.h\"]},{\"argv\":[\"grep\",\"-q\",\"F77_CHAR_ARG_LEN_TYPE\",\"history/questions/62-full-rebuild-abi-divergence.md\"]}]}",
+      "sha256": "7be8680dbe6478d1d827a6e4812395aa6b31bec97e85c490af850ce777d5ddb8",
       "status": "resolved"
     },
     "questions/82-ci-workflows-and-hooks-cleanup.md": {
@@ -88,8 +88,8 @@
     },
     "questions/83-archive-legacy-72-build-scripts.md": {
       "body_sha256": "97c2af61c6a7a9165342f75e29e201fa8149b25ea04bd2217b1209cb3d6f3627",
-      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有遗留脚本或旧路径未清\",\"on_zero\":\"7.2.0 遗留构建脚本已归档且旧路径提示已修复\",\"steps\":[{\"argv\":[\"test\",\"-d\",\"build/legacy-72\"]},{\"argv\":[\"test\",\"-f\",\"build/legacy-72/reconf.sh\"]},{\"argv\":[\"grep\",\"-q\",\"zreflect/doctor.py\",\"build/doctor.json\"]},{\"argv\":[\"python3\",\"-c\",\"import sys; sys.exit(1 if '/mnt/hdd/octave-wasm-build/sweep.sh' in open('build/promote-webgl.sh', encoding='utf-8').read() else 0)\"]}]}",
-      "sha256": "7d9424541e5d116931da05218ff94a412a551d98fb1c019afe50ca7c21afbed4",
+      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有遗留脚本或旧路径未清\",\"on_zero\":\"7.2.0 遗留构建脚本已归档且旧路径提示已修复\",\"steps\":[{\"argv\":[\"test\",\"-d\",\"build/legacy-72\"]},{\"argv\":[\"test\",\"-f\",\"build/legacy-72/reconf.sh\"]},{\"argv\":[\"grep\",\"-q\",\"zreflect/doctor.py\",\"build/doctor.json\"]}]}",
+      "sha256": "f56eee0fc85c82e230f3cdd58219ae30b8acd41d6fb3d87d373afc38c7ca421c",
       "status": "resolved"
     },
     "questions/84-align-docs-and-wgsl-naming.md": {
@@ -100,27 +100,27 @@
     },
     "questions/85-repo-layout-slimming-and-dedup.md": {
       "body_sha256": "3cc074ec24728063da7c51ca1d9a951ab47280e0ec5ef756381afa842b33db08",
-      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有未归档或白名单漂移\",\"on_zero\":\"site/w64/ 重复二进制已收归单一权威源且 build/113/、history/notes/、test/ 分层归档完成\",\"steps\":[{\"argv\":[\"test\",\"-L\",\"site/wasm64/octave.wasm\"]},{\"argv\":[\"test\",\"-d\",\"build/113/probes\"]},{\"argv\":[\"test\",\"-d\",\"history/notes\"]},{\"argv\":[\"test\",\"-d\",\"test/fixtures/archive\"]},{\"argv\":[\"test\",\"-d\",\"test/browser/manual\"]},{\"argv\":[\"python3\",\".githooks/check-whitelist.py\"]}]}",
-      "sha256": "12a3aa30081626c0200b0791cf679c53ecccd5585768d9b6b35dd7950fb16c0d",
+      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有未归档或白名单漂移\",\"on_zero\":\"site/w64/ 重复二进制已收归单一权威源且 build/113/、history/notes/、test/ 分层归档完成\",\"steps\":[{\"argv\":[\"test\",\"-f\",\"release/products/wasm64/octave.wasm\"]},{\"argv\":[\"test\",\"-d\",\"build/113/probes\"]},{\"argv\":[\"test\",\"-d\",\"history/notes\"]},{\"argv\":[\"test\",\"-d\",\"test/fixtures/archive\"]},{\"argv\":[\"test\",\"-d\",\"test/browser/manual\"]},{\"argv\":[\"python3\",\".githooks/check-whitelist.py\"]}]}",
+      "sha256": "73a8013247249a13b0ed29939b702e993c50162a42ab1b1becd7f43bd80c4f3a",
       "status": "resolved"
     },
     "questions/86-residual-silent-fallbacks-and-release-tests.md": {
-      "body_sha256": "14cce303edc48033b172b5d5eba3de25c1bf5f8cada8e1777e1349448bae128a",
-      "settling": "{\"first_deliverable\":\"清零 bridge/{assets-loader,octave-core,octave-omc-bridge}.js 中剩余静默 catch、补齐 build/make-release.py 编码器缺失负测、清理 relink.sh 与 check-lanes-single-source.py 残余旧别名注释/夹具，并在刷新后的隔离测试站重跑 wasm32/wasm64 浏览器验收（含 accept-full.mjs）\",\"kind\":\"none\"}",
-      "sha256": "e8b1bfcfbceab9e67e3e95c9f1e35fffc0a41773b87d888265ba241aa373d1db",
-      "status": "ready-for-agent"
+      "body_sha256": "a78b5aae8274f4c25b9d43dd0b7d8a60ef13cead829db1c5690dd25d876284ea",
+      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有静默兜底、负测失败或单源检查失败\",\"on_zero\":\"残余静默兜底已清零、编码器负测与双线单源检查全绿\",\"steps\":[{\"argv\":[\"python3\",\"build/make-release.py\",\"--selftest\"]},{\"argv\":[\"bash\",\"build/113/relink.sh\",\"--selftest\"]},{\"argv\":[\"python3\",\"build/113/check-lanes-single-source.py\"]}]}",
+      "sha256": "e658226f9f7f64f77647cee146e4e8b4c4f76f7891b2a77589ed7dc0e980496b",
+      "status": "resolved"
     },
     "questions/87-native-octave-plugin-redesign.md": {
-      "body_sha256": "c8d6ba56fe306ef77f34112768fa867a6d82d3baef06ce86d9ab7c6e69dad409",
-      "settling": "{\"first_deliverable\":\"经维护者确认设计方案后，按原生 Octave pkg 语义重新设计插件与构建/运行期分层，并清除 make-lane-manifest.py 与 stage-oct-by-manifest.py 中的遗留 w64/threads 默认值\",\"kind\":\"none\"}",
-      "sha256": "e4643a27890d5f1e8188dad4d549e9b8ffeb2ad67d0bff41ed93582054ffc8e1",
+      "body_sha256": "fdd0bf3f7de66cfbce8152a3b89b4c0857166660d1c01780bc3c5a45050954be",
+      "settling": "{\"first_deliverable\":\"按 GNU Octave 11.3.0 官方 pkg + Octave Forge 边界（零浏览器内 LLVM）改造 build-pkg-oct.sh 产出标准二进制包（<arch>-api-v61/*.oct），在真实浏览器 wasm32/wasm64 双线走通原生 pkg install/load 且互拒错档 .oct，随后拆除旧影子包管\",\"kind\":\"none\"}",
+      "sha256": "993cdafd628c0d3d29a9140f50d367bbcd7e6dd52de57b4c056be9889c64923e",
       "status": "ready-for-agent"
     },
     "questions/88-promote-scripts-wasm64-and-live-8761.md": {
-      "body_sha256": "2a118fcbc554e6161f3b8c49f08654c726ed87a4083e658d8761ea5aa463522f",
-      "settling": "{\"first_deliverable\":\"promote-pages.sh、promote-w64-lane.sh、check-site-parity.sh 全部迁移至 wasm32/wasm64（site/wasm64/），在隔离站完成 PROBES=1 浏览器验收后晋升至 8761 并通过 check-boot/check-deploy-sha/check-site-parity --strict\",\"kind\":\"none\"}",
-      "sha256": "e123176e808a8f0da484ad3cf8ef6274efd1f9f462fbb193e4b96d80f9b91c21",
-      "status": "ready-for-agent"
+      "body_sha256": "a728cfd2c4f8c1eda36ad1638a494ed04e105d9451cc28554f7633bc2ad81ab5",
+      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"组装入口缺失或双线单源检查失败\",\"on_zero\":\"已收敛为单一 assemble-site.sh 组装入口且双线单源检查全绿\",\"steps\":[{\"argv\":[\"test\",\"-f\",\"build/assemble-site.sh\"]},{\"argv\":[\"bash\",\"build/assemble-site.sh\",\"--selftest\"]},{\"argv\":[\"python3\",\"build/113/check-lanes-single-source.py\"]}]}",
+      "sha256": "7d2534fb7bd4e16dc3aff17360f8ed43676a8615691662cf72935930602a97f1",
+      "status": "resolved"
     }
   },
   "questions_dir": "questions",

@@ -161,28 +161,28 @@ Den Interpreter in eine eigene Seite einbetten: [`docs/embed-api.md`](docs/embed
 <!-- AUTO:FILES -->
 ```
 group                           files        bytes
-site/                             206     214.4 MB
-release/                            9      76.8 MB
-build/                            401       2.3 MB
+assets/                           155     137.2 MB
+release/                           13      76.8 MB
+build/                            397       2.2 MB
 history/                          147       2.1 MB
-test/                             167       1.0 MB
+test/                             170       1.0 MB
 zreflect/                          38       1.0 MB
 upstream-patches/                  20     435.1 KB
-bridge/                            18     247.1 KB
-(root)                             15     217.5 KB
+bridge/                            18     254.5 KB
+(root)                             15     216.8 KB
 vendor/                            21     123.5 KB
 reflect-local/                      3     100.9 KB
-.githooks/                          6      56.2 KB
-questions/                         16      35.9 KB
+.githooks/                          6      56.1 KB
+questions/                         16      41.1 KB
+wasi32/                             8      35.9 KB
 docs/                               6      31.6 KB
-.github/                            6      27.5 KB
-dist/                               2      23.8 KB
+.github/                            6      27.6 KB
+nshm/                               4       9.4 KB
 upstream/                          18       4.1 KB
 cabi/                               4       3.4 KB
-embed/                              2       3.2 KB
-wasi/                               2        838 B
+embed/                              2       3.4 KB
 .zcode/                             1        252 B
-(total)                          1108     298.9 MB
+(total)                          1068     221.7 MB
 ```
 
 Dateiliste: `git ls-files` — dieser Block ist eine Zusammenfassung, damit das README lesbar bleibt.

@@ -54,7 +54,7 @@ if [ "${1:-}" = "--selftest" ]; then
   exit "$bad"
 fi
 
-SITE=${1:-/mnt/hdd/octave-wasm-build/site}
+SITE=${1:-$REPO/_site}
 DIST=${2:-/mnt/hdd/octave-wasm-build/dist}
 NAME=${3:-octave-full-wasm-site-$(date +%Y%m%d)}
 OUT=$DIST/$NAME
@@ -118,8 +118,8 @@ done
   cat MANIFEST.sha256
 } > MANIFEST.sha256.new
 mv MANIFEST.sha256.new MANIFEST.sha256
-cp "$REPO/dist/DEPLOY.md" "$OUT/DEPLOY.md" 2>/dev/null || true
-cp "$REPO/dist/serve.py" "$OUT/serve.py" 2>/dev/null || true
+cp "$REPO/DEPLOY.md" "$OUT/DEPLOY.md" 2>/dev/null || true
+cp "$REPO/build/serve-dist.py" "$OUT/serve.py" 2>/dev/null || true
 
 echo "== 统计 =="
 du -sh "$OUT"

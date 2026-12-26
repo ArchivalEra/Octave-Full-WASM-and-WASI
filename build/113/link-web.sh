@@ -205,6 +205,7 @@ case "$MAIN_MODULE_LEVEL" in 1|2) ;; *) echo "FATAL: MAIN_MODULE_LEVEL 只能是
 SFLAGS=( -s WASM=1 -s "MAIN_MODULE=$MAIN_MODULE_LEVEL" -s ALLOW_TABLE_GROWTH=1
          -s ERROR_ON_UNDEFINED_SYMBOLS=0
          -s INITIAL_MEMORY=128MB -s ALLOW_MEMORY_GROWTH=1
+         -s STACK_SIZE=8MB
          #  MAXIMUM_MEMORY：不传时 emscripten 默认 2GB ⇒ 默认值 = 历史行为逐字节等价；
          #  w64 车道由 relink.sh 模式表抬到 4GB（perf-max 图票 03 / 杠杆 L11）。
          #  产物侧自检：grep -o 'maximum:[0-9]*n' "$OUT/octave.js"（65536n = 4GB）。

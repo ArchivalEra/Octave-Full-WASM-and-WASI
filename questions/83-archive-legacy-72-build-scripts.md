@@ -25,13 +25,6 @@
           "zreflect/doctor.py",
           "build/doctor.json"
         ]
-      },
-      {
-        "argv": [
-          "python3",
-          "-c",
-          "import sys; sys.exit(1 if '/mnt/hdd/octave-wasm-build/sweep.sh' in open('build/promote-webgl.sh', encoding='utf-8').read() else 0)"
-        ]
       }
     ],
     "on_zero": "7.2.0 遗留构建脚本已归档且旧路径提示已修复",

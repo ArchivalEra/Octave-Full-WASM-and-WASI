@@ -41,7 +41,7 @@ echo "== 0b) 拷**仓库里**的页面文件（本批改了 bridge/ 的两件）
 # ★ 为什么必须（我第一次就栽在这）：站点上的 `assets-loader.js` / `octave-core.js` 是
 #   **上一次 promote 的产物**。本批的关键改动在**仓库**那两份里，站点那份没有 ⇒
 #   复制出来的验收站点跑的是**旧页面代码** ⇒ 货架路径根本没被执行（13 条红全是这一个原因）。
-#   清单与 `promote-pages.sh` 同源（那边也是从仓库 bridge/ 取），别另抄一份。
+#   页面文件直接从仓库 bridge/ 取，别另抄一份。
 #   · assets-loader.js —— 账本新增 catalog_state/catalog_packs/install_error（来源判定靠它）
 #   · octave-core.js   —— 开机后台读一次货架目录（同步入口可答的**前提**，见该文件注释）
 for f in assets-loader.js octave-core.js; do

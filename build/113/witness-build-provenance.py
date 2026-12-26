@@ -33,9 +33,8 @@ import sys
 
 REPO = os.environ.get("GATE_REPO") or os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-# 部署件默认读**仓库镜像 `site/`**（入库的可部署镜像，pre-commit 时一定在，且与 8761 同步）；
-# 可用 SITE_DIR 覆盖成活的站点目录。
-SITE = os.environ.get("SITE_DIR", os.path.join(REPO, "site"))
+# 部署件默认读仓库 `release/products/`；可用 SITE_DIR 覆盖成已组装的站点目录。
+SITE = os.environ.get("SITE_DIR", os.path.join(REPO, "release", "products"))
 REPO_SCRIPT = os.path.join(REPO, "build", "113", "link-web.sh")
 
 

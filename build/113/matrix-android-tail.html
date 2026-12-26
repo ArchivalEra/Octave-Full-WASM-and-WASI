@@ -1,0 +1,22 @@
+<!-- MATRIX-TAIL-START（本段由 build/113/gen-matrix-android.py 原样搬运；别手改）-->
+<script>
+// ── 浏览器矩阵自动冒烟页（2026-09-25）：ready 后自动跑能力门，结果写进 DOM 供截图读取 ──
+(function () {
+  var t = setInterval(function () {
+    if (!(window.__octaveReady && window.__octaveJspiProbe)) return;
+    clearInterval(t);
+    window.__octaveJspiProbe(8000).then(function (smoke) {
+      var pre = document.createElement('pre');
+      pre.id = 'matrix-result';
+      pre.style.fontSize = '18px';
+      pre.textContent = 'MATRIX-RESULT smoke=' + smoke +
+        ' | Suspending=' + (typeof WebAssembly.Suspending) +
+        ' | promising=' + (typeof WebAssembly.promising) +
+        ' | eval_async=' + (typeof (window.Module && window.Module.eval_async)) +
+        ' | ua=' + navigator.userAgent.slice(0, 90);
+      document.body.appendChild(pre);
+    });
+  }, 500);
+})();
+</script>
+<!-- MATRIX-TAIL-END -->

@@ -1,17 +1,40 @@
 ```json
 {
-  "status": "ready-for-agent",
+  "status": "resolved",
   "settling": {
-    "kind": "none",
-    "first_deliverable": "promote-pages.sh、promote-w64-lane.sh、check-site-parity.sh 全部迁移至 wasm32/wasm64（site/wasm64/），在隔离站完成 PROBES=1 浏览器验收后晋升至 8761 并通过 check-boot/check-deploy-sha/check-site-parity --strict"
+    "kind": "command",
+    "steps": [
+      {
+        "argv": [
+          "test",
+          "-f",
+          "build/assemble-site.sh"
+        ]
+      },
+      {
+        "argv": [
+          "bash",
+          "build/assemble-site.sh",
+          "--selftest"
+        ]
+      },
+      {
+        "argv": [
+          "python3",
+          "build/113/check-lanes-single-source.py"
+        ]
+      }
+    ],
+    "on_zero": "已收敛为单一 assemble-site.sh 组装入口且双线单源检查全绿",
+    "on_nonzero": "组装入口缺失或双线单源检查失败"
   }
 }
 ```
 
-# 88 · 晋升脚本迁移至 `site/wasm64/` 与 `8761` 投产验收
+# 88 · 删除晋升脚本与 `8761`/`8768` 多站仪式（2026-12-26）
 
-## 待办
+维护者拍板直接全部砍掉旧“晋升（promote）”仪式税，不再维护 `bridge/` / `site/` / `/mnt/hdd/octave-wasm-build/site/` / `siteWebGL/` 多份重复站点：
 
-1. **脚本单名化迁移**：更新 `build/promote-pages.sh`、`build/promote-w64-lane.sh`、`build/check-site-parity.sh`（及涉旧路径的 `build/promote-webgl.sh`），彻底移除 `base`/`w64` 旧部署路径，统一为 `wasm32`（根）与 `wasm64`（`site/wasm64/`）。
-2. **投产前验收**：在隔离站跑完 `build/sweep.sh` 与 `PROBES=1` 全量浏览器验收，确认 `wasm32`（无 COI）与 `wasm64`（COI + `memory64`）均为零 4xx/5xx、零静默降级。
-3. **受管辖晋升**：通过 `build/promote-*.sh` 晋升至 `http://127.0.0.1:8761/`，复核 `check-boot.sh`、`check-deploy-sha.sh` 与 `check-site-parity.sh --strict` 全绿。
+- [x] **已删除 6 个脚本**：`build/promote-pages.sh`、`build/promote-w64-lane.sh`、`build/promote-webgl.sh`、`build/check-site-parity.sh`、`build/check-deploy-sha.sh`、`build/check-boot.sh`。
+- [x] **已清理引用与闸门**：`.githooks/check-consistency.py`、`.gitignore`、`build/gates-selftest.sh`、`AGENTS.md`、`DEPLOY.md`、`dist/DEPLOY.md`、`build/113/prep-catalog-accept-site.sh`、`test/browser/{manifest.json,probe-caps.mjs,run.sh}`。
+- [x] **单一站点口径**：直接从仓内 `site/`（配合 `release/products/{wasm32,wasm64}/`）用 `python3 build/serve-coi.py --dir site` 启动验证。

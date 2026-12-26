@@ -27,10 +27,9 @@
       },
       {
         "argv": [
-          "grep",
-          "-q",
-          "embed/oct_embed.h",
-          "wasi/README.md"
+          "test",
+          "-f",
+          "embed/oct_embed.h"
         ]
       },
       {

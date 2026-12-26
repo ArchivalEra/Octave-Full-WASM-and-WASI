@@ -516,7 +516,7 @@ def capability_names(recipes_dir):
 
 def main(argv):
     ap = argparse.ArgumentParser(add_help=True)
-    ap.add_argument("--site", default="site", help="仓库镜像站点目录（默认 site/）")
+    ap.add_argument("--site", default=".", help="含 assets/ 的根目录或已组装站点目录（默认仓库根）")
     ap.add_argument("--shelf", default="shelf", help="货架仓目录（默认 shelf/）")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args(argv)

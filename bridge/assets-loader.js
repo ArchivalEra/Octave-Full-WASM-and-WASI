@@ -189,19 +189,24 @@
     let SYNC_COMPILE_LIMIT = 8 * 1024 * 1024;
 
     // 尺寸超限就先异步预加载。**失败不算致命** —— 交给 Octave 自己的 dlopen 报错，
-    // 那条信息（"could not load dynamic lib"）比这里更贴切。
+    // 那条信息（"could not load dynamic lib"）比这里更贴切；但必须用 console.warn
+    // 显式记录上下文（不得吞掉错误或静默降级）。
     function preloadIfHuge(name, mount, buf) {
       if (buf.byteLength <= SYNC_COMPILE_LIMIT) return Promise.resolve();
       let M = Msafe();
       if (!M || typeof M.loadDynamicLibrary !== 'function') {
-        log(name + ' 超过 8MB 但 Module.loadDynamicLibrary 不可用（post.js 没烘进去？）');
+        let msg = name + ' 超过 8MB（' + buf.byteLength + ' 字节）但 Module.loadDynamicLibrary 不可用（post.js 没烘进去？）';
+        if (global.console && console.warn) console.warn('[assets] ' + msg);
         return Promise.resolve();
       }
       return M.loadDynamicLibrary(mount, { loadAsync: true, global: true, nodelete: true })
         .then(function () {
           log(name + ' 异步预加载完成（' + buf.byteLength + ' 字节 > 8MB，绕开主线程同步编译限制）');
         }, function (e) {
-          log(name + ' 异步预加载失败（交给 dlopen 报错）: ' + e);
+          let detail = e && e.message ? e.message : String(e);
+          if (global.console && console.warn) {
+            console.warn('[assets] ' + name + '（' + mount + '，' + buf.byteLength + ' 字节）异步预加载失败，交给 dlopen 报错: ' + detail, e);
+          }
         });
     }
 
@@ -450,7 +455,14 @@
       inflight[name] = p.then(function (r) {
         delete inflight[name];
         afterLoad(name);
-        listeners.forEach(function (f) { try { f(name, r); } catch (e) {} });
+        listeners.forEach(function (f) {
+          try { f(name, r); }
+          catch (e) {
+            if (global.console && console.error) {
+              console.error('[assets] listener 执行失败（资产=' + name + '）:', e);
+            }
+          }
+        });
         return r;
       }, function (e) {
         delete inflight[name];
@@ -474,9 +486,19 @@
         let isPkg = !!(a && typeof a.url === 'string' && a.url.indexOf('assets/pkg/') === 0);
         let M = Msafe();
         if (isPkg && readyFn() === true && M && M.eval_string) {
-          M.eval_string("if (exist ('__pkgfix_sync_db__') == 2) try; __pkgfix_sync_db__ (); catch; end; end");
+          let rc = M.eval_string(
+            "if (exist ('__pkgfix_sync_db__') == 2) " +
+            "try; __pkgfix_sync_db__ (); catch e; " +
+            "warning('__pkgfix_sync_db__ failed (%s): %s', '" + name.replace(/'/g, "''") + "', e.message); end; end");
+          if (rc !== 0 && global.console && console.warn) {
+            console.warn('[assets] afterLoad 重对齐 pkg 数据库返回非零退出码（资产=' + name + '，rc=' + rc + '）');
+          }
         }
-      } catch (e) { /* 重对齐失败不致命：老快照仍然可用，只是看不到新装的包 */ }
+      } catch (e) {
+        if (global.console && console.warn) {
+          console.warn('[assets] afterLoad 重对齐 pkg 数据库失败（资产=' + name + '）:', e);
+        }
+      }
     }
 
     // 为什么要落文件：Octave 的解释器**看不见 JS 的加载器对象**，而"包可见性"这件事必须能从
@@ -508,7 +530,11 @@
           catalog_miss: Object.keys(catalogMiss),
           stamp: Date.now()
         }));
-      } catch (e) { /* 记账失败不影响任何东西 */ }
+      } catch (e) {
+        if (global.console && console.warn) {
+          console.warn('[assets] publish 写入 /tmp/webassets.json 失败:', e);
+        }
+      }
     }
 
     // ── browse/statusOf 的共享内核 ────────────────────────────────────────────
@@ -636,7 +662,12 @@
         return API.catalog().then(function (cat) {
           let out = [];
           (cat.packs || []).forEach(function (p) {
-            try { out.push(_browseEntry(p)); } catch (e) { /* 单包异常不挂列表 */ }
+            try { out.push(_browseEntry(p)); }
+            catch (e) {
+              if (global.console && console.warn) {
+                console.warn('[assets] browse 跳过异常条目（' + (p && p.name ? p.name : '?') + '）:', e);
+              }
+            }
           });
           return out;
         });

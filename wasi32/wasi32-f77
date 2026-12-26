@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# wasi32-f77: Fortran -> C (f2c) -> wasm32-wasip1 object/binary wrapper (zero Emscripten).
+set -euo pipefail
+
+WASI_SDK_PATH="${WASI_SDK_PATH:-/mnt/hdd/crossbuild-tools/wasi-sdk-34.0-x86_64-linux}"
+WASI32_CC="${WASI32_CC:-$WASI_SDK_PATH/bin/wasm32-wasip1-clang}"
+WASI32_PREFIX="${WASI32_PREFIX:-build/wasi32/deps}"
+F2C_INCLUDE="${WASI32_PREFIX}/include"
+F2C_LIBDIR="${WASI32_PREFIX}/lib"
+
+command -v f2c >/dev/null 2>&1 || { echo "wasi32-f77: missing f2c" >&2; exit 1; }
+[ -x "$WASI32_CC" ] || command -v "$WASI32_CC" >/dev/null 2>&1 || {
+  echo "wasi32-f77: missing WASI compiler: $WASI32_CC" >&2
+  exit 1
+}
+
+cc_args=()
+fortran_srcs=()
+out=""
+compile_only=0
+
+args=("$@")
+i=0
+while [ "$i" -lt "${#args[@]}" ]; do
+  a="${args[$i]}"
+  case "$a" in
+    -c) compile_only=1; cc_args+=("-c") ;;
+    -o)
+      i=$((i + 1))
+      out="${args[$i]:-}"
+      [ -n "$out" ] || { echo "wasi32-f77: -o requires a filename" >&2; exit 1; }
+      ;;
+    -o*) out="${a#-o}" ;;
+    *.f|*.F|*.f77|*.for|*.FOR) fortran_srcs+=("$a") ;;
+    *) cc_args+=("$a") ;;
+  esac
+  i=$((i + 1))
+done
+
+[ "${#fortran_srcs[@]}" -gt 0 ] || { echo "wasi32-f77: no Fortran source files" >&2; exit 1; }
+
+workdir="$(mktemp -d)"
+if [ "${WASI32_F77_KEEP:-0}" = "1" ]; then
+  trap 'echo "wasi32-f77: kept generated C in $workdir" >&2' EXIT
+else
+  trap 'rm -rf "$workdir"' EXIT
+fi
+
+gen_c=()
+for f in "${fortran_srcs[@]}"; do
+  base="$(basename "$f")"
+  base="${base%.*}"
+  src="$f"
+  case "$f" in
+    *.F|*.FOR)
+      cpp -traditional-cpp -P "$f" > "$workdir/$base.f"
+      src="$workdir/$base.f"
+      ;;
+  esac
+  f2c -A -I"$(dirname "$f")" -d"$workdir" "$src" >/dev/null
+  [ -s "$workdir/$base.c" ] || { echo "wasi32-f77: f2c produced no C for $f" >&2; exit 1; }
+  gen_c+=("$workdir/$base.c")
+done
+
+cmd=("$WASI32_CC" -Wno-implicit-function-declaration -Wno-implicit-int
+     -I"$F2C_INCLUDE" "${cc_args[@]}" "${gen_c[@]}")
+[ -n "$out" ] && cmd+=(-o "$out")
+[ "$compile_only" -eq 0 ] && cmd+=(-L"$F2C_LIBDIR" -lf2c)
+
+exec "${cmd[@]}"

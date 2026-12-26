@@ -106,8 +106,13 @@
 !build/sweep.sh
 !test/browser/manifest.json
 !test/browser/run.sh
-!dist/DEPLOY.md
-!dist/serve.py
+!build/assemble-site.sh
+!build/serve-dist.py
+!build/113/matrix-android-tail.html
+_site/
+build/native/
+build/wasi32/
+build/official-tests/
 !bridge/assets-loader.js
 !bridge/queue.js
 !bridge/index.html
@@ -119,7 +124,6 @@
 !build/check_m.py
 !build/glue-selftest.m
 !build/glue-selftest.sh
-!build/promote-webgl.sh
 !build/serve-coi.py
 !build/recover-113.sh
 !build/post.js
@@ -137,9 +141,6 @@
 !build/pkgfix/*
 !build/pkgrestore/*
 !build/recover.sh
-!build/check-site-parity.sh
-!build/check-deploy-sha.sh
-!build/check-boot.sh
 !build/webio.cc
 !build/webimage.cc
 !build/webfilepick.cc
@@ -181,8 +182,8 @@
 !test/browser/fixtures/*
 
 # ── 可部署站点（8761 的逐字节镜像；DEPLOY.md 有部署说明）────────────────────
-!site/
-!site/**
+!assets/
+!assets/**
 
 
 # ── agent 工作流（2026-09-27）──────────────────────────────────────────────
@@ -221,7 +222,6 @@
 
 # 工单 05 结算件：G1 复现探针与 faer-bench（已归档至 build/113/probes/**）
 # 工单 20：页面资产批的受管辖入口
-!build/promote-pages.sh
 
 # 工单 23：档清单生成器 + 宿主侧选档自检
 !build/gen-lanes.sh
@@ -231,7 +231,6 @@
 !bridge/lanes.js
 
 # 工单 30：wasm64 车道的受管辖发运入口（base/threads 不许动的反向断言在里面）
-!build/promote-w64-lane.sh
 
 # 工单 19：OpenBLAS 空闲退出的补丁脚本
 !build/113/patch-openblas-idle-exit.py
@@ -244,9 +243,22 @@
 !embed/*
 !cabi/
 !cabi/*
-!wasi/
-!wasi/*
+!wasi32/
+!wasi32/*
+!wasi32/patches/
+!wasi32/patches/*
+build/wasi32/
+build/wasi32/**
+!nshm/
+!nshm/Cargo.toml
+!nshm/build.rs
+!nshm/src/
+!nshm/src/*.rs
+!nshm/tests/
+!nshm/tests/*.rs
 !test/core/
 !test/core/*
 !test/core/cases/
 !test/core/cases/*
+!test/official/
+!test/official/*

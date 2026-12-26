@@ -2,13 +2,13 @@
   "rules": [
     {
       "id": "client_side_only",
-      "text": "client-side execution only: deployed site/ ships static HTML, JS, and wasm artifacts with zero server-side execution endpoints",
+      "text": "client-side execution only: bridge/ ships static HTML, JS, and wasm artifacts with zero server-side execution endpoints",
       "steps": [
         {
           "argv": [
             "{python}",
             "-c",
-            "import os,sys;ok=os.path.isfile('site/index.html') and os.path.isfile('site/octave-core.js');print('client_side_only=ok' if ok else 'missing');sys.exit(0 if ok else 1)"
+            "import os,sys;ok=os.path.isfile('bridge/index.html') and os.path.isfile('bridge/octave-core.js');print('client_side_only=ok' if ok else 'missing');sys.exit(0 if ok else 1)"
           ]
         }
       ]
@@ -72,7 +72,7 @@
     },
     {
       "id": "plugin_registry_clean",
-      "text": "plugin registry keys match wasm32/wasm64 only, inactive entries stay explicitly marked archived/optional, and site/ matches declared plugins",
+      "text": "plugin registry keys match wasm32/wasm64 only, inactive entries stay explicitly marked archived/optional, and release/products/ matches declared plugins",
       "steps": [
         {
           "argv": [
@@ -86,7 +86,7 @@
             "{python}",
             "build/113/plugin-check.py",
             "--site",
-            "site"
+            "release/products"
           ]
         }
       ]

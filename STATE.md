@@ -68,7 +68,7 @@
 | `lane_matmul500_s` | **0.04** | 2026-12-26T12:16:10+0800 | `python3 -c "import sys;sys.path.insert(0,'reflect-local');import measure_octave as mo;print(mo._bench_median('/mnt/hdd/octave-wasm-build/e2-logs','lane-bench.log',mo._CJK_MATMUL))"` |
 | `libm_spike_geomean` | **0.964** | 2026-12-26T12:16:12+0800 | `python3 -c "import re;print(float(re.search(r'geomean\(cand/base\) = ([0-9.]+)',open('/mnt/hdd/octave-wasm-build/w64-logs/libm-spike-verdict.txt').read()).group(1)))"` |
 | `locale_contract_lanes` | **2** | 2026-12-26T12:16:10+0800 | `python3 -c "print(open('/mnt/hdd/octave-wasm-build/w64-logs/locale-all-lanes.log').read().count('8 PASS / 0 FAIL'))"` |
-| `make_release_selftest_pass` | **29** | 2026-12-26T12:16:12+0800 | `set -o pipefail && python3 build/make-release.py --selftest | tail -1 | grep -oE '[0-9]+ PASS / 0 fail' | grep -oE '^[0-9]+'` |
+| `make_release_selftest_pass` | **31** | 2026-12-26T12:16:12+0800 | `set -o pipefail && python3 build/make-release.py --selftest | tail -1 | grep -oE '[0-9]+ PASS / 0 fail' | grep -oE '^[0-9]+'` |
 | `matrix_page_sha` | `54a7e1c261a2df2f...` | 2026-12-26T12:16:08+0800 | `set -o pipefail && sha256sum /mnt/hdd/octave-wasm-build/site/matrix-android.html | cut -d' ' -f1` |
 | `mem_live_ceiling_gib` | **7.45** | 2026-12-26T12:16:12+0800 | `python3 -c "import sys;sys.path.insert(0,'reflect-local');import measure_octave as mo;import re;print(max(float(x) for x in re.findall(mo._CJK_CEILING+r'=([0-9.]+) GiB',open('/mnt/hdd/octave-wasm-build/w64-logs/heap-ceiling.log').read())))"` |
 | `msl_zip_bytes` | **19482938** | 2026-12-26T12:16:10+0800 | `python3 -c "import json;print([p['size'] for p in json.load(open('/mnt/hdd/octave-wasm-build/site/assets/forge-catalog.json'))['packs'] if p['name']=='modelica-standard-library'][0])"` |
@@ -108,7 +108,7 @@
 | `release_lanes_declared` | **3** | 2026-12-26T12:16:12+0800 | `python3 -c "import json;m=json.load(open('/mnt/hdd/octave-wasm-build/release-lanes-e2e/manifest.json'));print(len(m.get('lanes') or {}))"` |
 | `release_lanes_published` | **3** | 2026-12-26T12:16:12+0800 | `python3 -c "import json;m=json.load(open('/mnt/hdd/octave-wasm-build/release-v011-readback/manifest.json'));print(len(m.get('lanes') or {}))"` |
 | `release_lanes_published_validator_pass` | **589** | 2026-12-26T12:16:12+0800 | `set -o pipefail && awk '/PASS \/ 0 FAIL/{print $2}' /mnt/hdd/octave-wasm-build/release-v011-readback/validate.log | tail -1` |
-| `release_lanes_selftest_pass` | **29** | 2026-12-26T12:16:12+0800 | `set -o pipefail && python3 build/make-release.py --selftest | tail -1 | grep -oE '[0-9]+ PASS / 0 fail' | grep -oE '^[0-9]+'` |
+| `release_lanes_selftest_pass` | **31** | 2026-12-26T12:16:12+0800 | `set -o pipefail && python3 build/make-release.py --selftest | tail -1 | grep -oE '[0-9]+ PASS / 0 fail' | grep -oE '^[0-9]+'` |
 | `release_lanes_validator_pass` | **589** | 2026-12-26T12:16:12+0800 | `set -o pipefail && awk '/PASS \/ 0 FAIL/{print $2}' /mnt/hdd/octave-wasm-build/release-lanes-e2e/validate.log | tail -1` |
 | `rust_fill_spike_ratio` | **1.094** | 2026-12-26T12:16:10+0800 | `python3 -c "import sys;sys.path.insert(0,'reflect-local');import measure_octave as mo;import re;print(float(re.search(mo._CJK_RATIO+r'=([0-9.]+)',open('/mnt/hdd/octave-wasm-build/w64-logs/rustfill-spike.log').read()).group(1)))"` |
 | `rust_patch_toolchain_ok` | **ok** | 2026-12-26T12:16:10+0800 | `python3 build/113/check-rust-toolchain.py` |

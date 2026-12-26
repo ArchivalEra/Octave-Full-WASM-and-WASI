@@ -41,8 +41,8 @@ def extract_tail(text):
 
 
 def main(argv):
-    tail_from = os.path.join(REPO, "site", "matrix-android.html")
-    out = os.path.join(REPO, "site", "matrix-android.html")
+    tail_from = os.path.join(REPO, "build", "113", "matrix-android-tail.html")
+    out = os.path.join(REPO, "_site", "matrix-android.html")
     for k, a in enumerate(argv[1:]):
         if a == "--tail-from":
             tail_from = argv[k + 2]
@@ -60,6 +60,7 @@ def main(argv):
         return 2
     new = index.replace("</body>", "\n" + tail + "\n</body>", 1)
 
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, "w", encoding="utf-8") as fh:
         fh.write(new)
     print("已生成 %s（%d 字节；= bridge/index.html（%d 字节）+ 尾块（%d 字节））"

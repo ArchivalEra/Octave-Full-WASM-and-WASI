@@ -27,10 +27,10 @@ this file.
 5. **Zero silent fallback.** Missing/invalid lane config, unknown or retired
    `?lane=`, failed asset fetches, or broken runtime preconditions must throw
    explicitly with context—never swallow exceptions or degrade silently.
-6. **Never degrade `http://127.0.0.1:8761/`.** It serves the last
-   browser-verified build. Experiments write only to isolated staging sites
-   (`siteWebGL/` or `/mnt/hdd/octave-wasm-build/site-test-*/`); promote only
-   through `build/promote-*.sh` after browser checks pass.
+6. **Single-source layout.** Do not reintroduce checked-in `site/`, `dist/`,
+   or legacy `wasi/` mirrors. Assemble `_site/` (gitignored) on demand via
+   `bash build/assemble-site.sh` from `bridge/`, `assets/`, `vendor/`, and
+   `release/products/{wasm32,wasm64}/`.
 7. **Push requires maintainer approval.** Origin is split: fetch = HTTPS
    (silent read-only PAT), push = SSH alias `github-ArchivalEra` (FIDO2 phone
    MFA; never put `ssh://` in fetch URL). Do not push until the maintainer
@@ -51,8 +51,10 @@ git push ssh://git@github-ArchivalEra/ArchivalEra/Octave-Full-WASM-and-WASI.git 
 | `/mnt/hdd/crossbuild-tools/` | one-off toolchains, playwright browsers |
 | docker container `o113` | Emscripten build environment for Octave 11.3.0 |
 | `build/lanes.json`, `build/plugins.json` | single-source lane & plugin registries |
-| `release/products/{wasm32,wasm64}/` | authoritative product artifacts (`site/wasm64/` symlinks here) |
-| `bridge/` → `site/` | browser glue (sync edits to `site/` or run browser tests stale) |
+| `release/products/{wasm32,wasm64}/` | authoritative product artifacts & `.oct` probes |
+| `bridge/` | sole hand-written browser glue/HTML/TS source |
+| `assets/` | lazy-loaded runtime assets, manifests, `omc/` |
+| `_site/` (gitignored) | ephemeral assembled site (`bash build/assemble-site.sh`) |
 | `test/browser/` | Playwright browser acceptance suites |
 
 ## Failure-delta gotchas
@@ -92,23 +94,15 @@ git push ssh://git@github-ArchivalEra/ArchivalEra/Octave-Full-WASM-and-WASI.git 
   turns a working build red. Trust artifacts (`sha256sum`, logs, probes), not
   impressions.
 
-## Verify and promote
+## Verify
 
 Executable lane/plugin/fallback checks are defined once in
-[`PRINCIPLES.md`](PRINCIPLES.md); run repo selftests with:
+[`PRINCIPLES.md`](PRINCIPLES.md); run repo selftests and local serving with:
 
 ```sh
 sh build/gates-selftest.sh
 python3 build/make-release.py --selftest
-```
-
-Promotion sequence (when shipping a verified build to `http://127.0.0.1:8761/`):
-
-```sh
-sh build/sweep.sh http://127.0.0.1:8768/          # staging green first
-sh build/promote-pages.sh                         # or promote-webgl / promote-w64-lane
-sh build/check-boot.sh http://127.0.0.1:8761/
-sh build/check-deploy-sha.sh <site> <sha> <URL>
-sh build/sweep.sh http://127.0.0.1:8761/          # plain, then PROBES=1
-sh build/check-site-parity.sh --strict
+bash build/assemble-site.sh _site
+python3 build/serve-coi.py --dir _site --port <p64>          # wasm64 (COI)
+python3 build/serve-coi.py --dir _site --port <p32> --no-coi # wasm32 (no COI)
 ```

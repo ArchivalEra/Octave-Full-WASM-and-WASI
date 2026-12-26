@@ -19,7 +19,7 @@
      用到的每个名字都必须在清单里
      （站点读不到就**明确跳过**这一项）；
   3. 11.3.0 车道里不许出现 `/7.2.0/` 路径（`build/113/*`、`recover*.sh`、
-     `promote-webgl.sh`、`bridge/*`）。**`build/Makefile` 例外**：它是 7.2 车道的上游配方
+     `bridge/*`）。**`build/Makefile` 例外**：它是 7.2 车道的上游配方
      （`rwl/octave-wasm`，`OCTAVE_VER = 7.2.0`），11.3.0 容器里根本没有这个文件
      （重链走 `build/113/link-web.sh`）⇒ 它写 7.2 是对的，改它反而错。
 
@@ -38,9 +38,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from gate import root as gate_root, selftest, run_quiet, fixture, cleanup   # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SITE = os.environ.get("OCTAVE_SITE", "/mnt/hdd/octave-wasm-build/site")
-LANE = ["build/113", "build/recover.sh", "build/recover-113.sh",
-        "build/promote-webgl.sh", "bridge"]
+SITE = os.environ.get("OCTAVE_SITE", REPO)
+LANE = ["build/113", "build/recover.sh", "build/recover-113.sh", "bridge"]
 SEVEN_TWO = re.compile(r"/7\.2\.0/")
 OCTAVE_PATH = re.compile(r"/usr/src/octave/[A-Za-z0-9_./@+-]*")
 

@@ -2,7 +2,7 @@
  "schema": 1,
  "tool": {
   "name": "link-web.sh",
-  "script_sha256": "2e1149d953cabfa206c006fa85abeba3b413a9dabb11a7188926e3efacc79904",
+  "script_sha256": "08a8131659f4379190f4b530478c91c606e29096f7bf828791056ca0fcfc7abb",
   "emcc": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.12 (5488e0871d46d19a3209988190fa6a653126256f)",
   "manifest_writer": {
    "name": "write-build-manifest.py",
@@ -10,8 +10,8 @@
   }
  },
  "build": {
-  "when": "2026-12-26T04:35:06+0000",
-  "out": "/src/websrc/wasm32-release-out",
+  "when": "2026-12-26T12:00:23+0000",
+  "out": "/src/websrc/wasm32-parity-out",
   "mode": "wasm32"
  },
  "declared": {
@@ -69,23 +69,23 @@
   "preload_atftp_misplaced": false,
   "files": {
    "octave.wasm": {
-    "sha256": "a4f5a4143178314075d3b213fd5a48cf02450e9153dd32d2e3be21a987ba1f69",
-    "bytes": 29621256
+    "sha256": "0ebd9935c495c9ae70636f9ef921dcc4b23115e93b958873ee19e329588ae26a",
+    "bytes": 29621354
    },
    "octave.js": {
-    "sha256": "0b4a98216afc536f10015cac6f762aa13dfb2e8498ac9760982a5b04e7cb4c09",
-    "bytes": 464372
+    "sha256": "8345f3776ac9c4bbd2f3aff6f18e2984d3a1a0deefb5aee46611dc8abcc4bb2f",
+    "bytes": 464232
    },
    "octave.data": {
-    "sha256": "1a2e71a64d8e9b223fb8162ce2714e1fce18d3517ed95c73b7adfada31d7c35f",
-    "bytes": 9712192
+    "sha256": "6c0879c767c144a3af3bbdfb65338ef8b8e3fb4637ff953d7e512842846c56bd",
+    "bytes": 9709575
    }
   }
  },
  "inputs": {
   "link_web_sh": {
    "path": "/src/bin/link-web.sh",
-   "sha256": "2e1149d953cabfa206c006fa85abeba3b413a9dabb11a7188926e3efacc79904"
+   "sha256": "08a8131659f4379190f4b530478c91c606e29096f7bf828791056ca0fcfc7abb"
   },
   "blas": {
    "resolved_dir": "/src/deps/lapack-simd/lib",
@@ -110,15 +110,15 @@
    "lines": 1313
   },
   "baseline_wasm": {
-   "path": "/src/websrc/m2fc-jspb-out/octave.wasm",
-   "sha256": "45d288b1c6c1855ed54d61682cf72e8214590790b3536fcd87065b5460bc798b"
+   "path": "/src/websrc/scalar/octave.wasm",
+   "sha256": "a4f5a4143178314075d3b213fd5a48cf02450e9153dd32d2e3be21a987ba1f69"
   }
  },
  "notes": [],
  "verdict": "ok",
  "mismatches": [],
  "checked": {
-  "when": "2026-12-26T04:35:06+0000",
+  "when": "2026-12-26T12:00:23+0000",
   "by": "check-build-manifest.py",
   "script_sha256": "08b29d6f6c7293e968c2580b8c0e3917d9a8a7f84423bf459c59214cf87d271d"
  }

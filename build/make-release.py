@@ -16,7 +16,7 @@
 
 ## 判据（每条都能红，见 --selftest）
 
-  ① 三产物必须都在，且每件都被身份证里的 sha 覆盖（不读"看起来对"，读 `octave.build.json`）
+  ① 双产物（wasm32 / wasm64）必须都在，且每件都被身份证里的 sha 覆盖（不读"看起来对"，读 `octave.build.json`）
   ② 每块 ≤ chunkSize（5 MiB；fzstd backreference 上限 2^25 是硬上限）
   ③ 每个 entry 恰有一个 `identity` variant 且在末位（解不了就无路可走 ⇒ 不许）
   ④ `Σ(identity.chunks.bytes) == entry.bytes`，且拼接后 sha 逐字等于 entry.sha256
@@ -51,10 +51,10 @@ LICENSE_URL = "https://github.com/ArchivalEra/Octave-Full-Wasm/blob/master/LICEN
 LICENSE_ID = "AGPL-3.0-or-later"
 # 065 §4.1 输出矩阵（用户拍板的 release 协议）：大件 ≥1MB 必出 br；小件 br 可选
 # （本仓取"不出"—— 矩阵理由：br header 开销吃掉小件收益）。本仓载荷里
-# octave.wasm / octave.data 都是 MB 级 ⇒ 全出 br；三个 octave.js <1MB ⇒ 不出。
+# octave.wasm / octave.data 都是 MB 级 ⇒ 全出 br；两个 octave.js <1MB ⇒ 不出。
 BR_MIN_BYTES = 1024 * 1024
 
-# 三个产物 → (product id, arch, 一句话)。顺序固定：free → free → 带 rust 内核。
+# 两个产物 → (product id, arch, 一句话)。顺序固定：wasm32 → wasm64（均默认零 Rust FFI）。
 PRODUCTS = [
     ("wasm32", "wasm32", "wasm32 single-thread, zero atomics (no COI required)"),
     ("wasm64", "wasm64", "wasm64 + mimalloc, clean upstream-compatible build (zero Rust FFI)"),
@@ -102,10 +102,10 @@ def lane_identity(problems):
     """071：读 `build/lanes.json` 的 `release_identity`，三面对账后返回可投影的声明。
 
     对账面（fail-closed，任何一面不齐就不许发 —— 声明错了比没声明更坏）：
-      ① lane 名 == `product_lines` 的键（不造第三个名字）
+      ① lane 名 == `lanes` 的键（不造第三个名字）
       ② product 名 == `release/products/` 的目录名（投送坐标逐字对上）
       ③ build_mode == 该目录 `octave.build.json` 的 `build.mode`（身份 ↔ 配方）
-      ④ 三个 product 恰好覆盖 `PRODUCTS`（不多不少，零值守卫）
+      ④ 两个 product 恰好覆盖 `PRODUCTS`（不多不少，零值守卫）
     """
     try:
         decl = json.load(open(LANES_PATH, encoding="utf-8"))
@@ -302,6 +302,7 @@ except ImportError:
 
 def selftest():
     """三类用例：正常 / 该报的必须报 / 空输入必须报。"""
+    global PRODUCTS_DIR, _zstd_compress_fn, _br_compress_fn, BR_MIN_BYTES
     import shutil
     import tempfile
     bad = 0
@@ -389,7 +390,6 @@ def selftest():
     empty = os.path.join(d, "products")
     os.makedirs(empty, exist_ok=True)
     try:
-        global PRODUCTS_DIR
         real = PRODUCTS_DIR
         PRODUCTS_DIR = empty
         try:
@@ -446,6 +446,29 @@ def selftest():
              and {v["product"] for v in lanes3.values()} == {p[0] for p in PRODUCTS})
         case("★ 071 产物自证：微型产物无其它判据不成立（本用例不靠红来过）",
              probs3 == [])
+        # ⑤d 负向自证：_zstd_compress_fn / _br_compress_fn 为 None 时必须显式报错（fail-closed）
+        _real_zstd = _zstd_compress_fn
+        _real_br = _br_compress_fn
+        _real_br_min = BR_MIN_BYTES
+        PRODUCTS_DIR = mini
+        try:
+            _zstd_compress_fn = None
+            probs_z = []
+            build(os.path.join(d3, "out_no_zstd"), "selftest", probs_z)
+            case("★ 负向自证：_zstd_compress_fn=None ⇒ 必报缺失 zstd 编码器",
+                 any("没有 zstd 编码器" in p for p in probs_z))
+            _zstd_compress_fn = _real_zstd
+            _br_compress_fn = None
+            BR_MIN_BYTES = 0
+            probs_b = []
+            build(os.path.join(d3, "out_no_br"), "selftest", probs_b)
+            case("★ 负向自证：_br_compress_fn=None ⇒ 必报缺失 br 编码器",
+                 any("没有 br 编码器" in p for p in probs_b))
+        finally:
+            PRODUCTS_DIR = real
+            _zstd_compress_fn = _real_zstd
+            _br_compress_fn = _real_br
+            BR_MIN_BYTES = _real_br_min
     finally:
         shutil.rmtree(d3, ignore_errors=True)
     print("=== make-release 自证：%d PASS / %d fail ===" % (n - bad, bad))

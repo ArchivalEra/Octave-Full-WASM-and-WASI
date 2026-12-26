@@ -7,8 +7,8 @@
       {
         "argv": [
           "test",
-          "-L",
-          "site/wasm64/octave.wasm"
+          "-f",
+          "release/products/wasm64/octave.wasm"
         ]
       },
       {

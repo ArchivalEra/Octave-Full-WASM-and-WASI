@@ -2,7 +2,7 @@
 # Octave-Full-Wasm — 测试运行器（A3 起**进仓库**；原先在仓库外的 harness 目录里）
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# 为什么在仓库里：`sweep.sh` 与 `check-boot.sh` 都调它，而它过去只存在于
+# 为什么在仓库里：`sweep.sh` 调它，而它过去只存在于
 # `/mnt/hdd/octave-wasm-build/harness/run.sh`（还由 `recover.sh` 用 printf **重新生成**一份）
 # ⇒ 测试契约的另一半也在仓库外。现在仓库这份是唯一真相源，仓库外那个目录只剩 `node_modules`。
 #

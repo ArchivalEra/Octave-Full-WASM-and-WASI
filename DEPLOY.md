@@ -1,14 +1,12 @@
 # DEPLOY · 可部署站点（`site/` 目录）
 
-> **`site/` 是验收底线 8761 的逐字节镜像**（wasm sha = `FACTS.json` 的 `wasm_sha`，
-> **三处** parity `--strict` 绿：8761 / 8768 / 本目录）。
-> 仓库因此**自带全部可部署产物**：配好 yml 后不需要任何构建步骤，部署 = 把这个目录原样发布。
+> **仓库不再入库重复的 `site/` 或 `dist/` 镜像。** 单一源是 `bridge/` + `assets/` + `vendor/` + `release/products/{wasm32,wasm64}/`；部署或本地起站前运行 `bash build/assemble-site.sh _site` 组装自包含目录 `_site/`（已 gitignore）。
 
 ## 这个目录是什么
 
 | 文件/目录 | 说明 |
 |---|---|
-| `octave.wasm` / `octave.js` / `octave.data` | 主产物（Octave 11.3.0 + JSPI 交互线；wasm sha 见 `check-deploy-sha.sh`） |
+| `octave.wasm` / `octave.js` / `octave.data` | 主产物（Octave 11.3.0 + JSPI 交互线） |
 | `w64/` | **wasm64 多线程档**（同名文件、子目录区分；`threads` 与 `w64-base` 已删；选档表见下节与 `bridge/lane.js`） |
 | `lanes.js` | **档清单**（生成物）：这个站点**真的**部署了哪几档，页面同步读它 —— 别手改，要改跑 `build/gen-lanes.sh` |
 | `octave.build.json` | **产物身份证**（A1/A2）：只记**量到的事实**（`simd.v128` / `jspi_entry` / gl4es 命中 / 8 个字体 / IDBFS / fontconfig / 三件套 sha / BLAS 归档 sha / 导出条目数），`verdict=="ok"` 表示它被某个模式的声明核对过。页面开机读它填 `Capabilities`（缺了不致命） |
@@ -92,20 +90,18 @@ Cross-Origin-Embedder-Policy: require-corp
    Pages 对 `.wasm` 会以 `application/wasm` 提供 ✓（本站无需任何服务端逻辑，
    纯客户端计算 —— 红线之一）。
 
-## 部署前自检（三条，都是现成脚本）
+## 部署前自检
 
 ```sh
-sh build/check-boot.sh <URL>                      # 页面起得来 + 解释器可算
-sh build/check-deploy-sha.sh <站点目录> <期望sha> <URL>   # 磁盘/HTTP 层 SHA
 node test/browser/probe-artifact-sha.mjs <URL> [sha]     # 页面实例化字节的自证
-#   ★ 四档站点：带头 ⇒ 页面跑 w64/ ⇒ 第二个参数留空（走 ③a 身份证判据：
-#     页面实例化的字节 == 那一档自己 octave.build.json 记的 sha），或传 **w64 档** 的 sha。
 ```
 
-## 更新流程（以后每一批）
+## 更新流程
 
-重链/promote 到 8761 之后：`rsync -a --delete /mnt/hdd/octave-wasm-build/site/ site/`
-→ 提交（本目录随之演进，永远等于"最近一次通过浏览器实测的构建"）。
-**规则**：本目录与 8761 不一致 = 不能宣称验收通过（AGENTS.md 验收底线）；
-**这条规则现在由 `build/check-site-parity.sh --strict` 强制**（第三列就是本目录，
-它一落后就红 —— 2026-09-26 批次 A0 加的）。
+直接运行组装脚本并起站（旧多站 `promote-*.sh`、`site/` 镜像、`dist/` 与空壳 `wasi/` 已于 2026-12-26 全部清理）：
+
+```sh
+bash build/assemble-site.sh _site
+python3 build/serve-coi.py --dir _site --port <p64>          # wasm64 (COI)
+python3 build/serve-coi.py --dir _site --port <p32> --no-coi # wasm32 (no COI)
+```

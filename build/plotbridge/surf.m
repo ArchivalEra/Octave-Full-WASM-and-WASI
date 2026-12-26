@@ -30,6 +30,25 @@ function h = surf (varargin)
   ## `bar (hax, x, freq, "hist", …)`）。镜像那一步仍用**原样**实参（核心自己认得句柄形态）。
   ## ⚠️ 见 `__pb_strip_axes__.m`：桥只跟踪**当前 axes**；首参是别的 axes ⇒ 明确报错（不静默曲解）。
   orig = varargin;
+  ## When the real renderer is active and the caller explicitly targets a
+  ## non-current axes handle surf(hax, ...), forward straight to core surf
+  ## instead of failing in __pb_strip_axes__.
+  if (__pb_real_renderer__ () && numel (varargin) >= 1 && __pb_axes_arg__ (varargin{1}))
+    cur = [];
+    try
+      cur = gca ();
+    catch
+      cur = [];
+    end_try_catch
+    if (isempty (cur) || varargin{1} != cur)
+      if (nargout > 0)
+        h = __pb_core__ ("surf", orig{:});
+      else
+        __pb_core__ ("surf", orig{:});
+      endif
+      return;
+    endif
+  endif
   varargin = __pb_strip_axes__ ("surf", varargin);
 
   s = __pstate__ ();

@@ -27,7 +27,7 @@ REPO = os.environ.get("GATE_REPO") or os.path.dirname(
 DEFAULT_SPEC = os.path.join(REPO, "build", "plugins.json")
 DEFAULT_SITE = (os.path.join(os.environ["OCTAVE_WASM_BASE"], "site")
                 if os.environ.get("OCTAVE_WASM_BASE")
-                else os.path.join(REPO, "site"))
+                else os.path.join(REPO, "release", "products"))
 BUILD_CARD = "octave.build.json"
 LANE_FILES = (BUILD_CARD,)
 
@@ -65,7 +65,9 @@ def check_site(spec, site, read_declared=_load_declared):
     base = set(spec.get("declared_base_keys") or [])
     lane_expect = spec.get("lane_expect") or {}
     for lane, expect in sorted(lane_expect.items()):
-        d = site if lane == "wasm32" else os.path.join(site, lane)
+        d = os.path.join(site, lane)
+        if lane == "wasm32" and not os.path.isdir(d):
+            d = site
         declared = read_declared(d)
         if declared is None:
             problems.append("%s: 读不到产物身份证（octave.build.json / declared）" % lane)

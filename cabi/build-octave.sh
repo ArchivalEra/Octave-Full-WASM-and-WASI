@@ -52,7 +52,7 @@ echo "Building liboctave_embed.a and test_host..."
 INC_FLAGS="-I$ROOT_DIR/embed -I$OUT_DIR/install/include/octave-${OCTAVE_VER}/octave -I$OUT_DIR/install/include/octave-${OCTAVE_VER}"
 LIB_DIR="$OUT_DIR/install/lib/octave/${OCTAVE_VER}"
 
-g++ -std=c++17 -O2 -c "$ROOT_DIR/embed/oct_embed.cc" -o "$OUT_DIR/oct_embed.o" $INC_FLAGS
+g++ -std=c++17 -O2 -fPIC -c "$ROOT_DIR/embed/oct_embed.cc" -o "$OUT_DIR/oct_embed.o" $INC_FLAGS
 ar rcs "$OUT_DIR/liboctave_embed.a" "$OUT_DIR/oct_embed.o"
 
 gcc -O2 -I"$ROOT_DIR/embed" "$ROOT_DIR/cabi/test_host.c" \

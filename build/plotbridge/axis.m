@@ -64,7 +64,7 @@ function lim_out = axis (varargin)
   a = args{1};
 
   if (isnumeric (a))
-    if (numel (a) == 4)
+    if (numel (a) == 4 || numel (a) == 6 || numel (a) == 8)
       s.xlim = [a(1) a(2)];
       s.ylim = [a(3) a(4)];
       __pstate__ (s);

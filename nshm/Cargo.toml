@@ -1,0 +1,16 @@
+[package]
+name = "octave-nshm"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/ArchivalEra/Octave-Full-WASM-and-WASI"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+nsh-core = { version = "0.7.2", default-features = false, features = ["declarations"] }
+
+[lints.rust]
+unused = { level = "warn", priority = -1 }
+unreachable_pub = "warn"

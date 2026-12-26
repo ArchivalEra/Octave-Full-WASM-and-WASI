@@ -312,44 +312,33 @@ def main(argv):
 # ── 自证（三类用例齐：正常不报 / 该报的必须报 / 空输入必须报）──────────────────
 _DECL = {
     "dead_lanes": {"threads": "畸形档"},
-    "precedence": ["w64", "w64-base", "base"],
+    "precedence": ["wasm64", "wasm32"],
     "lanes": {
-        "base": {"arch": "wasm32", "site_dir": "", "site_visible": True, "role": "product"},
-        "w64": {"arch": "wasm64", "site_dir": "w64/", "site_visible": True, "role": "product"},
-        "w64-base": {"arch": "wasm64", "site_dir": "w64-base/", "site_visible": True,
-                     "role": "fallback"},
-        "w64-threads": {"arch": "wasm64", "site_dir": "w64/", "site_visible": False,
-                        "role": "legacy-alias"},
-        "product": {"arch": "wasm32", "site_dir": None, "site_visible": False,
-                    "role": "build-mode"},
+        "wasm32": {"arch": "wasm32", "site_dir": "", "site_visible": True, "role": "product"},
+        "wasm64": {"arch": "wasm64", "site_dir": "wasm64/", "site_visible": True, "role": "product"},
     },
 }
 
 _LANEJS_OK = """\
   var FILES = {
-    w64: { lane: 'w64', dir: 'w64/' },
-    'w64-threads': { lane: 'w64', dir: 'w64/' },
-    'w64-base': { lane: 'w64-base', dir: 'w64-base/' },
-    base: { lane: 'base', dir: '' }
+    wasm64: { lane: 'wasm64', dir: 'wasm64/' },
+    wasm32: { lane: 'wasm32', dir: '' }
   };
-      var order = ['w64', 'w64-base', 'base'];
-      var m = /[?&]lane=(w64|w64-threads|w64-base|base)(?:&|$)/.exec(q);
+      var order = ['wasm64', 'wasm32'];
+      var m = /[?&]lane=(wasm64|wasm32)(?:&|$)/.exec(q);
 """
 _GEN_OK = """\
-has3 ""          && add base
-has3 w64         && add w64
-has3 w64-base    && add w64-base
+has3 ""          && add wasm32
+has3 wasm64      && add wasm64
 """
 _PURITY_OK = """\
 LANE_EXPECT = {
-    "base": "wasm32",
-    "w64": "wasm64",
-    "w64-base": "wasm64",
-    "product": "wasm32",
+    "wasm32": "wasm32",
+    "wasm64": "wasm64",
 }
 DEAD_LANES = {"threads": "wasm32+atomics 多线程畸形档"}
 """
-_PLUGINS_OK = '{"lane_expect": {"base": {}, "w64": {}, "w64-base": {}}}'
+_PLUGINS_OK = '{"lane_expect": {"wasm32": {}, "wasm64": {}}}'
 
 
 def _rec(lanejs=None, gen=None, purity=None, plugins=None, decl=None):
@@ -376,35 +365,35 @@ CASES = [
     ("★ 反向 R1：lane.js 少一档 ⇒ 必报（选了就回退/404）",
      lambda: any("R1" in p and "缺档" in p
                  for p in _rec(lanejs=_LANEJS_OK.replace(
-                     "    'w64-base': { lane: 'w64-base', dir: 'w64-base/' },\n", "")))),
+                     "    wasm64: { lane: 'wasm64', dir: 'wasm64/' },\n", "")))),
     ("★ 反向 R2：FILES 目录漂一个字 ⇒ 必报",
-     lambda: any("R2" in p for p in _rec(lanejs=_LANEJS_OK.replace("dir: 'w64/'", "dir: 'w64x/'", 1)))),
+     lambda: any("R2" in p for p in _rec(lanejs=_LANEJS_OK.replace("dir: 'wasm64/'", "dir: 'wasm64x/'", 1)))),
     ("★ 反向 R3：order 与 precedence 不同 ⇒ 必报",
      lambda: any("R3" in p for p in _rec(lanejs=_LANEJS_OK.replace(
-         "['w64', 'w64-base', 'base']", "['base', 'w64']")))),
+         "['wasm64', 'wasm32']", "['wasm32', 'wasm64']")))),
     ("★ 反向 R4：覆盖正则漏一档 ⇒ 必报（显式覆盖选不到）",
      lambda: any("R4" in p and "缺档" in p for p in _rec(
-         lanejs=_LANEJS_OK.replace("(w64|w64-threads|w64-base|base)", "(w64|base)")))),
+         lanejs=_LANEJS_OK.replace("(wasm64|wasm32)", "(wasm32)")))),
     ("★ 反向 R5：gen-lanes 少写一档 ⇒ 必报（站点清单少一档）",
      lambda: any("R5" in p and "缺" in p
-                 for p in _rec(gen=_GEN_OK.replace("has3 w64-base    && add w64-base\n", "")))),
+                 for p in _rec(gen=_GEN_OK.replace("has3 wasm64      && add wasm64\n", "")))),
     ("★ 反向 R6：LANE_EXPECT 架构写错 ⇒ 必报（判据错档）",
-     lambda: any("R6" in p for p in _rec(purity=_PURITY_OK.replace('"w64": "wasm64"', '"w64": "wasm32"')))),
+     lambda: any("R6" in p for p in _rec(purity=_PURITY_OK.replace('"wasm64": "wasm64"', '"wasm64": "wasm32"')))),
     ("★ 反向 R6b：LANE_EXPECT 缺一个车道名 ⇒ 必报",
      lambda: any("R6" in p and "缺档" in p for p in _rec(purity=_PURITY_OK.replace(
-         '    "product": "wasm32",\n', "")))),
+         '    "wasm32": "wasm32",\n', "")))),
     ("★ 反向 R7：DEAD_LANES 漏了死档 ⇒ 必报（畸形档会重新合法）",
      lambda: any("R7" in p for p in _rec(purity=_PURITY_OK.replace(
          'DEAD_LANES = {"threads": "wasm32+atomics 多线程畸形档"}', "DEAD_LANES = {}")))),
     ("★ 反向 R8：plugins.json 的 lane_expect 缺档 ⇒ 必报",
-     lambda: any("R8" in p for p in _rec(plugins='{"lane_expect": {"base": {}}}'))),
+     lambda: any("R8" in p for p in _rec(plugins='{"lane_expect": {"wasm32": {}}}'))),
     ("★ 反向 R9：死档回到 lane.js 的 FILES ⇒ 必报（会 404 到死档）",
      lambda: any("R9" in p for p in _rec(lanejs=_LANEJS_OK.replace(
-         "    base: { lane: 'base', dir: '' }",
-         "    base: { lane: 'base', dir: '' },\n    threads: { lane: 'threads', dir: 'threads/' }")))),
+         "    wasm32: { lane: 'wasm32', dir: '' }",
+         "    wasm32: { lane: 'wasm32', dir: '' },\n    threads: { lane: 'threads', dir: 'threads/' }")))),
     ("★ 反向 R9b：死档回到 LANE_EXPECT ⇒ 必报",
      lambda: any("R9" in p for p in _rec(purity=_PURITY_OK.replace(
-         '    "product": "wasm32",', '    "product": "wasm32",\n    "threads": "wasm32",')))),
+         '    "wasm32": "wasm32",', '    "wasm32": "wasm32",\n    "threads": "wasm32",')))),
     ("★ 反向 R10：gen-lanes 写得出、选档器不认识 ⇒ 必报（选了 404）",
      lambda: any("R10" in p for p in _rec(gen=_GEN_OK + "has3 bogus && add bogus\n"))),
     # —— 空输入必须报 ——

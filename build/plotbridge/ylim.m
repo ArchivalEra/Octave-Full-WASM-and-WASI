@@ -18,6 +18,20 @@ function lim_out = ylim (varargin)
   ## Octave 的**输出个数检查发生在函数体之前**，声明少了上面那段转发根本进不来，实测）。
   lim_out = [];
 
+  ## When the real renderer is active, queries ylim() and ylim(hax) return the
+  ## real axes limits from core instead of [].  2+-arg setter calls with a
+  ## non-current axes handle still go through __pb_strip_axes__ below to
+  ## preserve the documented bridge contract in accept-plotv2.mjs.
+  if (__pb_real_renderer__ () && ...
+      (nargin == 0 || (nargin == 1 && __pb_axes_arg__ (varargin{1}))))
+    if (nargout > 0)
+      lim_out = __pb_core__ ("ylim", varargin{:});
+    else
+      __pb_core__ ("ylim", varargin{:});
+    endif
+    return;
+  endif
+
   ## 首参可能是**目标 axes 句柄**（核心允许 `ylim(hax, …)`）—— 与 xlim 同一条契约，
   ## 见 `__pb_strip_axes__.m`。
   args = __pb_strip_axes__ ("ylim", varargin);

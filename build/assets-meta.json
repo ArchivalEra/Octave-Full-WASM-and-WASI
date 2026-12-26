@@ -155,12 +155,12 @@
   },
   "doc-cache": {
     "kind": "file",
-    "mount": "/src/work/octave-install/share/octave/11.3.0/etc/doc-cache",
+    "mount": "/src/work/octave-install-6012-w32/share/octave/11.3.0/etc/doc-cache",
     "note": "T1：11.3.0 的 etc 数据。built-in-docstrings 已由 build/render-docstrings.py 构建期预渲染（去掉 texinfo 标记 → help 走 plain text 分支，不需要运行时 makeinfo）"
   },
   "built-in-docstrings": {
     "kind": "file",
-    "mount": "/src/work/octave-install/share/octave/11.3.0/etc/built-in-docstrings",
+    "mount": "/src/work/octave-install-6012-w32/share/octave/11.3.0/etc/built-in-docstrings",
     "note": "T1：11.3.0 的 etc 数据。built-in-docstrings 已由 build/render-docstrings.py 构建期预渲染（去掉 texinfo 标记 → help 走 plain text 分支，不需要运行时 makeinfo）"
   },
   "control": {
@@ -198,7 +198,7 @@
   },
   "macros.texi": {
     "kind": "file",
-    "mount": "/src/work/octave-install/share/octave/11.3.0/etc/macros.texi",
+    "mount": "/src/work/octave-install-6012-w32/share/octave/11.3.0/etc/macros.texi",
     "note": "T1：11.3.0 的 etc 数据。built-in-docstrings 已由 build/render-docstrings.py 构建期预渲染（去掉 texinfo 标记 → help 走 plain text 分支，不需要运行时 makeinfo）"
   },
   "webimage": {

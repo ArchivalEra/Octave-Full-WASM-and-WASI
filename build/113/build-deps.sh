@@ -84,7 +84,7 @@ build_libf2c () {
     esac
     # shellcheck disable=SC2086
     # shellcheck disable=SC2086
-    $EMF77_EMCC -O2 $LANE_FLAGS -Wno-implicit-function-declaration -Wno-implicit-int \
+    $EMF77_EMCC -O2 $LANE_FLAGS -DIEEE_COMPLEX_DIVIDE -Wno-implicit-function-declaration -Wno-implicit-int \
         -DNON_UNIX_STDIO -I. -c "$c" -o "${c%.c}.o"
     objs+=("${c%.c}.o")
   done

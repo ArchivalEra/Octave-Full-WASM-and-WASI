@@ -12,6 +12,10 @@
 #include <octave/parse.h>
 #include <octave/quit.h>
 
+#ifdef WASI32_STATIC_DLDFCN
+void wasi32_register_static_dldfcn(octave::interpreter &interp);
+#endif
+
 namespace {
 std::unique_ptr<octave::interpreter> g_interp;
 oct_stdout_cb g_stdout_cb = nullptr;
@@ -56,6 +60,9 @@ int oct_init(const char *octave_home) {
     g_interp->initialize_load_path(true);
     int status = g_interp->execute();
     (void)status;
+#ifdef WASI32_STATIC_DLDFCN
+    wasi32_register_static_dldfcn(*g_interp);
+#endif
     g_orig_cout = std::cout.rdbuf(&g_cb_buf);
     return 0;
   } catch (...) {

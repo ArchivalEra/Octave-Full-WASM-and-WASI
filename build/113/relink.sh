@@ -16,15 +16,16 @@
 # **一个都不许手设**（管道变量漏一个同样静默退化，例如漏 `OCT_SCAN_DIRS` ⇒ 保活闸门被跳过）。
 #
 # ═══════════════════════════════════════════════════════════════════════════════
-# 三个模式（意图命名；**产物目录名 == 模式名**，`m2fc-simd-out` 那类名字就此退役）
+# 四个模式（一线一名；两个发布产品 + 两个调试/对照基线）
 #
 #   m1       M1（无 DCE）= **保活闸门的差分基线**：导出面最全。它是下面两级的前提。
-#   scalar   M2 + JSPI + 字体 + GL + IDBFS，**但不带 SIMD BLAS** —— `product` 的 A/B 对照
+#   scalar   M2 + JSPI + 字体 + GL + IDBFS，**但不带 SIMD BLAS** —— `wasm32` 的 A/B 对照
 #            （DGEMM 的 1.62×/1.75×/1.31× 就是拿它比的）。
-#   product  **现役形态**：scalar + SIMD BLAS（`-L/src/deps/lapack-simd/lib`）。
+#   wasm32   单线程 wasm32 发布线（scalar + SIMD BLAS，无 COI，默认零 Rust FFI）。
+#   wasm64   多线程 wasm64 + mimalloc 发布线（COI，默认零 Rust FFI）。
 #
 # 基线链（结构优先）：每一级拿**下一级模式的产物**当保活基线
-#   m1 → scalar → product
+#   m1 → scalar → wasm32（wasm64 取自档基线）
 # 如果下一级的产物还不存在，就退回表里记录的现存路径并**如实打印用了哪一个**（基线路径与
 # sha 都会记进产物身份证 —— "基线是哪个产物"第一次成为可查的事实，而不是记忆）。
 # ⚠️ `BASELINE_WASM` **只喂保活闸门**（`link-web.sh:622` 的 `--baseline`），**不进链接行**
@@ -74,16 +75,14 @@ out_default() {
     scalar)  echo /src/websrc/scalar ;;
     m1)      echo /src/websrc/m1 ;;
     wasm64)  echo /src/websrc/w64-out ;;              # wasm64 线程档 + mimalloc（默认零 Rust FFI）
-    # w64-base 已死档（2026-10-19 用户点令）；w64-std / IllegalPerformance 已于 2026-12-26 消融退役，
-    # 统一收归纯净双线：product（wasm32）与 w64（wasm64，RUST_SORT 默认 0）。
+    # 死档/已退役旧名统一在 validate_mode 中显式拒绝，只留纯净双线：wasm32 与 wasm64（RUST_SORT 默认 0）。
     *)       echo "" ;;
   esac
 }
 
 modes_list() { echo "wasm32 scalar m1 wasm64"; }
-# ★ 2026-12-26 消融：退役 IllegalPerformance / wasm64ip 与 w64-std 冗余别名，
-#   只留两个发布模式：`wasm32`（单线程，RUST_SORT=0）与 `wasm64`（多线程 + mimalloc，RUST_SORT=0）。
-#   实验性 RUST_SORT=1 仍可通过显式环境变量触发，不作为默认产品线。
+# ★ 2026-12-26 消融：只留两个发布模式：`wasm32`（单线程，RUST_SORT=0）与
+#   `wasm64`（多线程 + mimalloc，RUST_SORT=0）；实验性 RUST_SORT=1 仅通过显式环境变量触发。
 
 # 基线：显式要求目标路径存在，禁止静默回退到旧路径（零 silent fallback）。
 pick_baseline() {   # $1=下一级模式
@@ -91,20 +90,24 @@ pick_baseline() {   # $1=下一级模式
   echo "$(out_default "$below")/octave.wasm"
 }
 
-# ── 模式表：**唯一**的真值来源。全部变量都在这里推出来，调用方一个都不许传 ──────────
-mode_table() {      # 输出 KEY=VALUE 行（供 export）
+# ── 模式校验（唯一产地：mode_table 与主入口共用，避免重复死档 case 块）──────────────
+validate_mode() {
   local m="$1"
-  # ★ 死档点名（与 check-lane-purity 的 DEAD_LANES 同口径）：
-  #   threads（2026-10-17）/ w64-base（2026-10-19）—— 用它们调用要**点名**拒绝，
-  #   不是笼统的"未知模式"。
   case "$m" in
     threads|w64-base|IllegalPerformance|wasm64ip|wasm64std|w64-std|wasm32-final|master|product|base|w64|w64-threads)
       echo "FATAL: 模式 '$m' 是死档/已退役旧名（一线一名：只允许 wasm32 / wasm64；调试基线 scalar / m1）" >&2; exit 2 ;;
+    wasm32|scalar|m1|wasm64) ;;
+    *)
+      echo "FATAL: 未知模式 '$m'（可选：$(modes_list)）" >&2; exit 2 ;;
   esac
-  case "$m" in wasm32|scalar|m1|wasm64) ;; *)
-    echo "FATAL: 未知模式 '$m'（可选：$(modes_list)）" >&2; exit 2 ;; esac
+}
 
-  # 三模式共有：都是"完整产品形态"的能力面（区别只在 DCE / SIMD 两条轴，
+# ── 模式表：**唯一**的真值来源。全部变量都在这里推出来，调用方一个都不许传 ──────────
+mode_table() {      # 输出 KEY=VALUE 行（供 export）
+  local m="$1"
+  validate_mode "$m"
+
+  # 四模式共有：都是完整能力面（区别只在 DCE / SIMD / 线程架构两条轴，
   # 以及 M2 专用管道 —— 见下面各分支的注释）
   cat <<'EOF'
 WITH_FREETYPE=1
@@ -239,72 +242,42 @@ EOF
       #   而逐块网格实测的存活 ≈ 上限的 93%（4GB max ⇒ 存活 3.73 GiB，结构性够不到判据）；
       #   引擎级探针实测本机可分配 8GB（台账 `w64_mem_8g_bytes`）。上限是虚顶、按需增长，
       #   不预占内存。产物侧自检：octave.js 的 `maximum:131072n`；运行期判据
-      #   probe-heap-ceiling 的 `W64_BIG_HEAP=yes`。w64-base 同抬（同为 memory64 车道，
-      #   回退档不能回退"小"）。
+      #   probe-heap-ceiling 的 `W64_BIG_HEAP=yes`。
+      #   ★ 2026-12-26 消融：wasm64 为唯一 64 位发布模式（多线程 + mimalloc，默认零 Rust FFI）。
       echo "MAXIMUM_MEMORY=8GB"
-      #   ⚠️ 判据是 `w64*` 而不是 `w64`：w64-std 是同一个架构形态的标准版（也是多线程），
-      #     漏了它会给标准版**去掉 -pthread** ⇒ 产物根本不是 w64 线（实测踩到一次）。
       if [ "$m" = wasm64 ]; then
         if [ -n "${E2_OPENBLAS:-}" ]; then
           echo "EXTRA_LDFLAGS=-L$E2_OPENBLAS -L/src/deps-w64/lapack-simd/lib"
         else
-          # ⚠️ 这里**不再**写 -pthread：线程轴由 `WITH_THREADS` 声明、由 link-web.sh 的
-          #   THREADS 数组喂到**编译与链接两处**（写在这儿只影响链接行 ⇒ main.o 不带
-          #   atomics ⇒ 实测 w64-std 首次构建就崩在 --shared-memory 那一行）。
+          # ⚠️ 线程轴由 `WITH_THREADS` 声明、由 link-web.sh 的 THREADS 数组喂到编译与链接两处。
           echo "EXTRA_LDFLAGS=-L/src/deps-w64/lapack-simd/lib"
         fi
       else
         echo "EXTRA_LDFLAGS=-L/src/deps-w64/lapack-simd/lib"
       fi
       echo "MEMORY64=1"
-      # ★ 基线来源（2026-10-17 三线裁决改）：曾取 threads 产物（m2fc-threads-out）——
-      #   threads 档（wasm32+atomics）是畸形儿已删除（wasm32 不允许多线程），且跨线
-      #   取基线本身就是错配（wasm32 的导出面当 wasm64 的保活基线）。改为**自档**：
-      #   本模式自己的产物目录（out_default w64 = /src/websrc/w64-out）优先，
-      #   退回车道治理化产物（LANE_TAG=-6012 那套）。
+      # ★ 基线来源：取本模式自己的产物目录（out_default wasm64 = /src/websrc/w64-out），
+      #   避免跨架构拿 wasm32 导出面当 wasm64 保活基线。
       echo "BASELINE_WASM=$(pick_baseline wasm64)"
       ;;
   esac
 
-  # ★ `MEMORY64` 的默认值放在**模式分支之后**给，且 w64/w64-base 自己给过 1 就不再给 ——
-  #   这样表里**同一个变量只会出现一行**。为什么强调：第一版把它写进共有块、又在 w64 分支里
-  #   写了 1 ⇒ 表里两行 `MEMORY64`（0 与 1），靠"后导出者覆盖前者"才生效。
-  #   那正是本仓记过的"同一旗标两处"的形状（消费者若 `grep -m1` 就会拿到 0）；
-  #   而且 `exports` 的条数也会比别的模式多一条（自证/对比会莫名其妙地不一致）。
-  #   ⚠️ w64-std 也在这个分支里给过 1（它是 w64 的标准版，架构相同）⇒ 必须一起排除，
-  #     否则表里出现第二行 MEMORY64=0（实测踩到：漏写 w64-std 时 exports 打了两行 1/0）。
+  # ★ `MEMORY64` 的默认值放在模式分支之后，且 wasm64 已给过 1 就不再给 —— 确保表里一行。
   case "$m" in wasm64) ;; *) echo "MEMORY64=0" ;; esac
 
-  # ★ 工单 59（2026-10-04）：**分配器旋钮** —— w64 车道换 mimalloc（工单 57 实测：墙钟 −27%、
-  #   pthread 锁 10.3%→0%、体积 +0.2%、数值 79/0 + dldfcn 71/0；也是工单 61 插件系统的
-  #   第一个旋钮）。其余模式空 = emcc 默认（dlmalloc）⇒ 消费侧不加旗标，行为零变化。
-  #   产物侧判据（§5.46：只信旗标不算验收）：MALLOC=mimalloc 时 link-web.sh 追加
-  #   `-Wl,--export-if-defined=mi_version`；mimalloc 归档定义 mi_version、dlmalloc 没有
-  #   （llvm-nm 实测 T）⇒ strip 过的产物也能从**导出段**量出分配器（身份证 measured.malloc）。
-  #   同一变量只出现一行（上面 MEMORY64 的教训：两行 MALLOC 靠"后导出覆盖"是会翻车的形状）。
+  # ★ 工单 59：分配器旋钮 —— wasm64 车道使用 mimalloc；其余模式空 = emcc 默认（dlmalloc）。
+  #   产物侧判据：MALLOC=mimalloc 时 link-web.sh 追加 `-Wl,--export-if-defined=mi_version`。
   case "$m" in wasm64) echo "MALLOC=mimalloc" ;; *) echo "MALLOC=" ;; esac
 
-  # ★ 工单 63（2026-10-05）：**rust-sort 插件旋钮**（候选③ spike ADOPT 4×；缝 =
-  #   Array-base.cc 弱符号 octave_rust_sort_f64，fork f4bf15b）。wasm32 车道
-  #   （product/threads）可开：链 librustsort.a（build/113/build-rustsort.sh 产物；
-  #   rustc 无 wasm64 std ⇒ w64 硬关）。取下补丁 = 旋钮置空——弱符号为空走
-  #   octave_sort 原路，树对象零改动。默认 0 = 未发运；发运时翻表（同 mimalloc）。
-  #   产物侧判据（§5.46）：RUST_SORT=1 ⇒ link-web.sh 追加
-  #   -Wl,--export-if-defined=octave_rust_sort_f64 ⇒ 导出段量出 measured.rust_sort。
-  #   ★ 2026-10-05 发运：w64 默认翻 1（产品决定）——每批 w64 重链自带 rust_sort，
-  #   product/threads 仍默认 0（wasm32-final 冻结，不再做 wasm32 车道活）。
-  # ★ w64-std = **标准版**：默认 0（不链 librustsort.a）。这与 w64 的默认 1 是个**硬分叉**，
-  #   不是同一个模式的两种配置 —— 两个模式产出两个产物（许可边界不同）。
-  # ★ 2026-11-02：**线程轴也必须由模式表声明**（不再是 EXTRA_LDFLAGS 里的 -pthread）。
-  #   为什么：`-pthread` 写在 EXTRA_LDFLAGS 里只影响**链接行**，而 link-web.sh 编
-  #   `main.o` / `webgl_toolkit.o` 时**读不到它** ⇒ main.o 不带 atomics ⇒
-  #   `wasm-ld: error: --shared-memory is disallowed by main.o`（实测：w64-std 首次构建
-  #   就死在这一行）。这正是本仓记过的"两处旗标不对称"（MEMORY64 那次）。
-  #   ⇒ 线程轴升格为**模式属性**，link-web.sh 用同一个数组喂**编译与链接两处**。
+  # ★ 线程轴由模式表声明，link-web.sh 用同一数组喂编译与链接两处。
+  #   wasm64 默认多线程（PTHREAD_POOL_SIZE=4）；wasm32 线永远单线程。
   case "$m" in
     wasm64) echo "WITH_THREADS=1"; echo "PTHREAD_POOL_SIZE=4" ;;
     *)   echo "WITH_THREADS=0"; echo "PTHREAD_POOL_SIZE=" ;;   # wasm32 线永远单线程
   esac
+
+  # ★ 工单 63：rust-sort 旋钮 —— wasm32 / wasm64 均默认 0（纯净零 Rust FFI），
+  #   仅显式传入 RUST_SORT=1 时透传。
 
   case "$m" in
     wasm64)   echo "RUST_SORT=${RUST_SORT:-0}" ;;
@@ -471,10 +444,10 @@ cmd_exports() {
 }
 
 cmd_list() {
-  echo "wasm32   $(out_default wasm32)   现役形态：M2 + JSPI + 字体 + GL + IDBFS + SIMD BLAS"
-  echo "scalar   $(out_default scalar)    同上但**无 SIMD**（product 的 A/B 对照，也是 product 的保活基线）"
+  echo "wasm32   $(out_default wasm32)   现役形态：M2 + JSPI + 字体 + GL + IDBFS + SIMD BLAS（单线程无 COI）"
+  echo "scalar   $(out_default scalar)    同上但**无 SIMD**（wasm32 的 A/B 对照，也是 wasm32 的保活基线）"
   echo "m1       $(out_default m1)        M1（无 DCE），导出面最全（保活闸门差分基线；scalar 的基线）"
-  echo "wasm64   $(out_default wasm64)      wasm64 线程档 + mimalloc（默认零 Rust FFI；master 线产物）"
+  echo "wasm64   $(out_default wasm64)      wasm64 线程档 + mimalloc（COI，默认零 Rust FFI）"
 }
 
 # ★ D1 的**反向断言**（静态、不需要容器）：link-web.sh 读的每个环境变量都必须由模式表推出。
@@ -502,10 +475,10 @@ cmd_selfcheck() {
       echo "✗ 模式表声明了 \$$v，但 link-web.sh 根本不读它（表在骗人）" >&2; bad=1; }
   done < <(mode_table wasm32 | cut -d= -f1)
   # 各模式的变量集合必须完全一致（否则"换模式"会悄悄多/少一个变量）
-  for check_m in scalar m1 wasm64; do   # w64-base 已死档（2026-10-19），不再对它跑一致性
+  for check_m in scalar m1 wasm64; do
     if [ "$(mode_table wasm32 | cut -d= -f1 | sort | tr '\n' ' ')" \
        != "$(mode_table "$check_m" | cut -d= -f1 | sort | tr '\n' ' ')" ]; then
-      echo "✗ 模式 product 与 $check_m 推出的变量集合不一致" >&2; bad=1
+      echo "✗ 模式 wasm32 与 $check_m 推出的变量集合不一致" >&2; bad=1
     fi
   done
   local n
@@ -576,14 +549,21 @@ cmd_link() {
   # （w64-base 影子分支已删 —— 模式本身死档 2026-10-19；mode_table 的死档拒绝先于一切）
 
   [ -f "$LINK_WEB" ] || {
-    echo "FATAL: 找不到 "$LINK_WEB"" >&2; exit 2; }
+    echo "FATAL: 找不到 $LINK_WEB" >&2; exit 2; }
   apply_mode "$m" "$diag"
 
   # 基线是**输入**，先核对它真的在（"基线是哪个产物"要能被查到，不能靠记）
   if [ -n "${BASELINE_WASM:-}" ] && [ ! -f "$BASELINE_WASM" ]; then
+    local _hint
+    case "$m" in
+      wasm32) _hint='先构建下一级：relink.sh link scalar' ;;
+      scalar) _hint='先构建下一级：relink.sh link m1' ;;
+      wasm64) _hint='先准备上一版 wasm64 基线（或显式传入 BASELINE_WASM）' ;;
+      *)      _hint='检查 BASELINE_WASM 路径配置' ;;
+    esac
     echo "FATAL: 保活基线不存在：$BASELINE_WASM" >&2
     echo "       模式 '$m' 的基线应当是 $(mode_table "$m" | grep '^BASELINE_WASM=' | cut -d= -f2- || true)" >&2
-    echo "       先构建下一级：$( [ "$m" = wasm32 ] && echo 'relink.sh link scalar' || echo 'relink.sh link m1' )" >&2
+    echo "       $_hint" >&2
     exit 2
   fi
   mkdir -p "$out"
@@ -1058,8 +1038,7 @@ case "$SUB" in
 esac
 
 [ -n "$MODE" ] || { echo "FATAL: 要给一个模式名（$(modes_list)）" >&2; usage >&2; exit 2; }
-case "$MODE" in threads|w64-base|IllegalPerformance|wasm64ip|wasm64std|w64-std|wasm32-final|master|product|base|w64|w64-threads) echo "FATAL: 模式 '$MODE' 是死档/已退役旧名（一线一名：只允许 wasm32 / wasm64）" >&2; exit 2 ;; esac
-case "$MODE" in wasm32|scalar|m1|wasm64) ;; *) echo "FATAL: 未知模式 '$MODE'（可选：$(modes_list)）" >&2; exit 2 ;; esac
+validate_mode "$MODE"
 [ -n "$OUT" ] || OUT="$(out_default "$MODE")"
 
 case "$SUB" in

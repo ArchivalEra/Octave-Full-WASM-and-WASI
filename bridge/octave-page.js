@@ -203,9 +203,21 @@ function createOctaveHost(opts) {
                     G.OctaveAssets = loader;
                 return loader;
             },
-            onReady: function () { inst.ready = true; if (isDefault) {
-                G.__octaveReady = true;
-            } },
+            onReady: function (e) {
+                if (e) {
+                    inst.ready = false;
+                    inst.bootError = e;
+                    if (isDefault) {
+                        G.__octaveReady = false;
+                        G.__octaveBootError = e;
+                    }
+                    return;
+                }
+                inst.ready = true;
+                if (isDefault) {
+                    G.__octaveReady = true;
+                }
+            },
         },
     });
     inst.mod = core.module;

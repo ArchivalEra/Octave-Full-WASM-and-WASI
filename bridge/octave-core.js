@@ -58,9 +58,12 @@
     // ⚠️ base **必须活取**：worker 的 BASE 是 `opts` 消息到达时才设的（晚于 createOctaveCore）
     //    ⇒ 捕获成值会让 `?worker=1&base=...` 静默失效（读的是空前缀）。传函数即活取。
     let baseOf = (typeof opts.base === 'function') ? opts.base : function () { return opts.base || ''; };
-    // ★ B6 选档：宿主把 `octaveLanePlan` 传进来；不传 = 基础档（老宿主/老测试不受影响）。
-    let lane = opts.lane || { lane: 'wasm32', dir: '', js: 'octave.js',
-                              wasm: 'octave.wasm', data: 'octave.data' };
+    // ★ B6 选档：宿主必须显式传入合法 `opts.lane`（仅允许 wasm32 / wasm64），禁止静默回退。
+    let lane = opts.lane;
+    if (!lane || typeof lane !== 'object' || (lane.lane !== 'wasm32' && lane.lane !== 'wasm64')) {
+      throw new Error('createOctaveCore: 缺少或非法的 opts.lane（仅允许 wasm32 / wasm64，禁止静默回退）: '
+                      + JSON.stringify(lane && lane.lane !== undefined ? lane.lane : lane));
+    }
     let base = baseOf();           // 仅用于同步场景（页面宿主是常量）
     let isDefault = opts.isDefault !== false;
     // st = **宿主自己的**实例记录（页面的注册表条目要读 `armed`/`ready`/`mem` 做扇出与断言）
@@ -101,13 +104,19 @@
     // 产物身份证（D2）：**读不到是正常情况**（老产物没有清单）⇒ 只记 null，不打断开机。
     // ⚠️ 它在 `boot()` 里读（不是创建时）：worker 的 base 要到 `opts` 消息才定。
     function loadManifest() {
+      let manifestUrl = baseOf() + (lane.dir || '') + 'octave.build.json';
       try {
         let f = (typeof global.fetch === 'function') ? global.fetch : null;
-        if (!f) return;
+        if (!f) {
+          warn('[manifest] global.fetch 不可用，跳过读取 ' + manifestUrl);
+          return;
+        }
         // ★ B6：身份证**按档读** —— 线程档跑的是另一份产物，拿基础档的身份证会自相矛盾
         //   （`caps.artifact.threads` 会说 false 而实际在跑线程档；probe-lane 交叉核对会当场红）。
-        f(baseOf() + (lane.dir || '') + 'octave.build.json').then(function (r) {
-          if (!r || !r.ok) return null;
+        f(manifestUrl).then(function (r) {
+          if (!r) throw new Error('fetch 返回空响应');
+          if (r.status === 404) return null;
+          if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.json();
         }).then(function (m) {
           if (!m || !m.measured) return;
@@ -126,8 +135,12 @@
             fonts: (me.fonts || []).length,
           };
           if (isDefault) global.__octaveCaps = caps;
-        }).catch(function () { /* 清单缺席 = 老产物，静默 */ });
-      } catch (e) { /* 同上 */ }
+        }).catch(function (e) {
+          warn('[manifest] 读取 ' + manifestUrl + ' 失败: ' + (e && e.message ? e.message : e));
+        });
+      } catch (e) {
+        warn('[manifest] 发起读取 ' + manifestUrl + ' 异常: ' + (e && e.message ? e.message : e));
+      }
     }
 
     function warn(m) { (host.note || function () {})(m); }
@@ -143,7 +156,10 @@
       if (homeOverride) state.home = homeOverride;
       try {
         if (Module.FS.filesystems && Module.FS.filesystems.IDBFS) {
-          try { Module.FS.mkdir(state.home); } catch (e) { /* 已存在 */ }
+          try { Module.FS.mkdir(state.home); }
+          catch (e) {
+            if (!(e && (e.errno === 17 || e.errno === 20 || /EEXIST|File exists/i.test(String(e.message || e))))) throw e;
+          }
           Module.FS.mount(Module.FS.filesystems.IDBFS, {}, state.home);
           state.homeMounted = true;
           Module.FS.syncfs(true, function (err) {          // 开机读回（早于用户第一次敲命令）
@@ -178,7 +194,7 @@
             info.env.web_sleep_ms = new WebAssembly.Suspending(info.env.web_sleep_ms);
           }
         } catch (e) {
-          warn('[jspi-b] 挂起包装不可用，已降级为无挂起（其余功能照常）');
+          warn('[jspi-b] 挂起包装不可用，已降级为无挂起（其余功能照常）: ' + (e && e.message ? e.message : e));
         }
         // ── 取点三原语按**本实例**覆写（webjslib 的原始实现读写 window 全局队列 ⇒
         //    同页两实例互踩）。pop 写 double 用**本实例**的 memory（receiveInstance 时捕获；
@@ -213,9 +229,15 @@
               };
             }
           }
-        } catch (e) { /* 覆写失败 = 退回 webjslib 原始（window 队列）语义，不致命 */ }
-        global.fetch(baseOf() + (lane.dir || '') + 'octave.wasm')
-          .then(function (r) { return r.arrayBuffer(); })
+        } catch (e) {
+          warn('[ginput] 按实例覆写取点原语失败（退回 webjslib 原始队列）: ' + (e && e.message ? e.message : e));
+        }
+        let wasmUrl = baseOf() + (lane.dir || '') + 'octave.wasm';
+        global.fetch(wasmUrl)
+          .then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status + ' 取 ' + wasmUrl + ' 失败');
+            return r.arrayBuffer();
+          })
           .then(function (b) {
             // ★ SHA 自证（2026-09-25）：把**本页实际实例化的 wasm 字节**算成 sha256 暴露出来。
             //   测试/收尾用它对照"磁盘文件"与"刚构建的产物"——防"改完程序跑旧产物"
@@ -224,7 +246,9 @@
               global.crypto.subtle.digest('SHA-256', b).then(function (d) {
                 global.__octaveWasmSha = Array.prototype.map.call(new Uint8Array(d),
                   function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
-              }).catch(function () { /* SHA 自证不可用时静默跳过，不影响实例化 */ });
+              }).catch(function (e) {
+                warn('[sha] 计算 wasm SHA-256 自证失败: ' + (e && e.message ? e.message : e));
+              });
             }
             return WebAssembly.instantiate(b, info);
           })
@@ -242,7 +266,10 @@
               caps.sharedMemory = !!(st.mem && st.mem.buffer
                 && typeof SharedArrayBuffer === 'function'
                 && st.mem.buffer instanceof SharedArrayBuffer);
-            } catch (e) { caps.sharedMemory = null; }
+            } catch (e) {
+              caps.sharedMemory = null;
+              warn('[caps] 探测 sharedMemory 失败: ' + (e && e.message ? e.message : e));
+            }
             receiveInstance(out.instance, out.module);
           })
           .catch(function (e) {
@@ -325,7 +352,12 @@
             let chunks = [];
             let push = function (s) { chunks.push(String(s)); };
             let prevOut = null;
-            try { prevOut = py.setStdout({ batched: push }); } catch (e) { prevOut = null; }
+            try {
+              prevOut = py.setStdout({ batched: push });
+            } catch (e) {
+              warn('[python-bridge] py.setStdout 接管失败: ' + (e && e.message ? e.message : e));
+              throw e;
+            }
             try {
               py.runPython(code);
             } catch (e) {
@@ -333,14 +365,19 @@
               //   走到这里的多半是 header 阶段就炸 ⇒ 补一句，别静默空返回）
               if (!chunks.length) chunks.push(String(e && e.message ? e.message : e));
             } finally {
-              try { if (prevOut) py.setStdout(prevOut); } catch (e) { /* 还原失败不影响结果 */ }
+              try { if (prevOut) py.setStdout(prevOut); }
+              catch (e) { warn('[python-bridge] py.setStdout 还原失败: ' + (e && e.message ? e.message : e)); }
             }
             out = chunks.join('');
           }
         } catch (e) {
           out = 'BRIDGE_ERR: ' + String(e && e.message ? e.message : e);
         }
-        try { Module.FS.writeFile(outPath, out); } catch (e) { /* 写不进 ⇒ .m 侧读不到会报 */ }
+        try {
+          Module.FS.writeFile(outPath, out);
+        } catch (e) {
+          warn('[python-bridge] 写回输出文件失败（' + outPath + '）: ' + (e && e.message ? e.message : e));
+        }
       };
 
       // ── JSPI 能力门（G0，2026-09-24）─────────────────────────────────────────
@@ -369,11 +406,7 @@
             let p = Module._malloc(n);
             if (!p) return Promise.reject(new Error('eval_async: malloc 失败'));
             Module.stringToUTF8(code, p, n);
-            let lane = (opts.lane && opts.lane.lane)
-              || (typeof window !== 'undefined' && window.octaveLaneState && window.octaveLaneState.lane)
-              || (typeof self !== 'undefined' && self.octaveLaneState && self.octaveLaneState.lane)
-              || '';
-            let isW64 = (lane === 'wasm64');
+            let isW64 = (lane.lane === 'wasm64');
             let arg = (isW64 && typeof p !== 'bigint') ? BigInt(p) : p;
             return __evalWaitPromised(arg).finally(function () { Module._free(p); });
           };
@@ -437,6 +470,48 @@
       // 依赖 JSPI 的入口在调用前问它：可用 ⇒ 返回 null；不可用 ⇒ 返回**一句能读懂的话**
       // （而不是让用户撞上 `TypeError: WebAssembly.Suspending is not a constructor`）。
       // ⚠️ 还没冒烟过（`unprobed`）**不算失败** —— 依赖项自己会再走一次 `__octaveJspiProbe()`。
+
+      // Backdate unpacked MEMFS m/ timestamps before execute_interp() so files
+      // unpacked from octave.data are not stamped in the same wall-clock second
+      // as Faddpath() executes PKG_ADD. Without this, boots that do not cross a
+      // 1-second tick between data extraction and Faddpath('.../optimization')
+      // leave __all_opts__() unlocked and empty (0 options), breaking
+      // optimization (134/12 vs 146/0) and ode/decic.m (161/1 vs 162/0) on both
+      // wasm32 and wasm64.
+      if (Module.FS && typeof Module.FS.utime === 'function') {
+        let mRoot = '/usr/src/octave/m';
+        try {
+          if (Module.FS.analyzePath(mRoot).exists) {
+            let pastMs = Date.now() - 60000;
+            let backdateErr = 0;
+            (function backdateTree(p) {
+              let names;
+              try { names = Module.FS.readdir(p); }
+              catch (e) { backdateErr++; return; }
+              for (let i = 0; i < names.length; i++) {
+                let nm = names[i];
+                if (nm === '.' || nm === '..') continue;
+                let full = p + '/' + nm;
+                try {
+                  let st = Module.FS.lstat(full);
+                  if (Module.FS.isLink(st.mode)) continue;
+                  if (Module.FS.isDir(st.mode)) backdateTree(full);
+                  Module.FS.utime(full, pastMs, pastMs);
+                } catch (e) {
+                  backdateErr++;
+                }
+              }
+              try { Module.FS.utime(p, pastMs, pastMs); }
+              catch (e) { backdateErr++; }
+            })(mRoot);
+            if (backdateErr > 0) {
+              warn('[boot] backdate ' + mRoot + ' encountered ' + backdateErr + ' errors');
+            }
+          }
+        } catch (e) {
+          warn('[boot] backdate ' + mRoot + ' failed: ' + (e && e.message ? e.message : e));
+        }
+      }
 
       // ⚠️ **顺序照抄页面宿主的**（execute_interp 在包装**之后**）：两个宿主原来的顺序相反
       //    （worker 是先 execute_interp 再包装），实测两者都能跑 ⇒ 取页面那一份为准，
@@ -512,40 +587,71 @@
         }
       }
       let _gfxRepaired = [];                      // 诊断/断言用：修过哪些 path
+      function _isNotExistErr(e) {
+        return !!(e && (e.errno === 44 || e.errno === 2 || /ENOENT|No such file/i.test(String(e.message || e))));
+      }
       function _repairGfx() {
         let changed = false;
         for (let i = 0; i < _gfxCore.length; i++) {
           let p = _gfxCore[i], snap = _gfxSnap[p];
           if (_gfxAbsent[p]) {                    // 开机没有 ⇒ 出现即删（见上面的 drawnow 教训）
-            try { Module.FS.readFile(p); } catch (e) { continue; }   // 仍不存在 ⇒ 好
+            try {
+              Module.FS.readFile(p);
+            } catch (e) {
+              if (!_isNotExistErr(e)) warn('[gfx-guard] 读取 ' + p + ' 异常: ' + (e && e.message ? e.message : e));
+              continue;
+            }
             try {
               Module.FS.unlink(p);
               if (_gfxRepaired.indexOf(p) < 0) _gfxRepaired.push(p);
               changed = true;
-            } catch (e) {}
+            } catch (e) {
+              warn('[gfx-guard] 删除污染核心文件失败（' + p + '）: ' + (e && e.message ? e.message : e));
+            }
             continue;
           }
           if (snap === null || snap === undefined) continue;
           let cur;
-          try { cur = Module.FS.readFile(p, { encoding: 'utf8' }); } catch (e) { cur = null; }
+          try {
+            cur = Module.FS.readFile(p, { encoding: 'utf8' });
+          } catch (e) {
+            if (!_isNotExistErr(e)) warn('[gfx-guard] 读取核心文件失败（' + p + '）: ' + (e && e.message ? e.message : e));
+            cur = null;
+          }
           if (cur !== snap) {                     // 被改过 / 被删 ⇒ 还原（抗覆盖）
             try {
               Module.FS.writeFile(p, snap);
               if (_gfxRepaired.indexOf(p) < 0) _gfxRepaired.push(p);
               changed = true;
-            } catch (e) { /* 还原失败不致命：下一次 eval 会再试 */ }
+            } catch (e) {
+              warn('[gfx-guard] 还原核心文件失败（' + p + '）: ' + (e && e.message ? e.message : e));
+            }
           }
         }
         for (let j = 0; j < _gfxShadows.length; j++) {
           let s = _gfxShadows[j];
-          try { Module.FS.readFile(s); } catch (e) { continue; }   // 不存在 ⇒ 好
+          try {
+            Module.FS.readFile(s);
+          } catch (e) {
+            if (!_isNotExistErr(e)) warn('[gfx-guard] 读取影子桩异常（' + s + '）: ' + (e && e.message ? e.message : e));
+            continue;
+          }
           try {
             Module.FS.unlink(s);                  // 开机不存在 ⇒ 谁写的谁负责，删掉
             if (_gfxRepaired.indexOf(s) < 0) _gfxRepaired.push(s);
             changed = true;
-          } catch (e) {}
+          } catch (e) {
+            warn('[gfx-guard] 删除影子桩失败（' + s + '）: ' + (e && e.message ? e.message : e));
+          }
         }
-        if (changed) { try { _rawEvalString.call(Module, 'rehash;'); } catch (e) {} }
+        if (changed) {
+          try {
+            let rehashRc = _rawEvalString.call(Module, 'rehash;');
+            if (rehashRc !== 0) warn('[gfx-guard] rehash 返回非零退出码: rc=' + rehashRc);
+          } catch (e) {
+            warn('[gfx-guard] rehash 执行失败: ' + (e && e.message ? e.message : e));
+          }
+        }
         return changed;
       }
       _snapshotGfx();
@@ -555,7 +661,8 @@
       let _rawEvalString = Module.eval_string;
       if (typeof _rawEvalString === 'function') {
         Module.eval_string = function () {
-          try { _repairGfx(); } catch (e) { /* 守卫不许弄坏求值本身 */ }
+          try { _repairGfx(); }
+          catch (e) { warn('[gfx-guard] eval_string 前守卫失败: ' + (e && e.message ? e.message : e)); }
           return _rawEvalString.apply(this, arguments);
         };
       }
@@ -563,7 +670,8 @@
       if (typeof Module.eval_async === 'function') {
         let _rawEvalAsync = Module.eval_async;
         Module.eval_async = function () {
-          try { _repairGfx(); } catch (e) {}
+          try { _repairGfx(); }
+          catch (e) { warn('[gfx-guard] eval_async 前守卫失败: ' + (e && e.message ? e.message : e)); }
           return _rawEvalAsync.apply(this, arguments);
         };
       }
@@ -577,24 +685,23 @@
       Assets.init(lane.manifest).then(function () {
         host.print('[assets] 可用资产: ' + Assets.list().join(', '));
         return Assets.load(CORE_DLDFCN).catch(function (e) {
-          warn('[assets] dldfcn 核心组装载失败（这些函数将不可用）: ' + e.message);
-          return null;
+          throw new Error('[assets] dldfcn 核心组装载失败: ' + (e && e.message ? e.message : e));
         });
       }).then(function () {
         return Assets.load(HELP_ASSETS).catch(function (e) {
-          warn('[assets] help 数据装载失败（help/lookfor 将不可用）: ' + e.message);
-          return null;
+          throw new Error('[assets] help 数据装载失败: ' + (e && e.message ? e.message : e));
         });
       }).then(function () {
         // ⚠️ **不要再要求装 `installed_packages.m`**：那是 7.2 车道的东西（vanilla 11.3.0
         //    那个文件是完好的，PROMOTION.md 已核实）—— 以前挂着它会让每次开页打一句误导性告警。
         return Assets.load(PKG_ASSETS).then(function () {
           try {
-            Module.eval_string(
+            let syncRc = Module.eval_string(
               "if (exist('__pkgfix_sync_db__')) " +
               "  try; __pkgfix_sync_db__ (); catch e; " +
               "    warning('pkg sync failed: %s', e.message); end; endif;");
-          } catch (e) { warn('[pkg] 数据库同步失败: ' + e.message); }
+            if (syncRc !== 0) warn('[pkg] 数据库同步返回非零退出码: rc=' + syncRc);
+          } catch (e) { warn('[pkg] 数据库同步失败: ' + (e && e.message ? e.message : e)); }
           // ★ T4（2026-10-12）：**后台读一次货架目录**（`assets/forge-catalog.json`，~4 KB）。
           //   为什么必须在**开机**读、不能让 `pkg.m` 按需读（实测教训，别改回去）：
           //   `pkg.m` 的 shim 要回答"这个包是随站资产还是货架包"——答案就在这份目录里。
@@ -606,12 +713,11 @@
           //   ⇒ 开机读、**不 await**（不阻塞 ready，失败也不致命）：之后 shim 的问法永远同步可答。
           //   代价：每次开机一次 ~4 KB 同源请求（浏览器会缓存）。**包字节仍然"谁装谁才拉"**。
           Assets.catalog().catch(function (e) {
-            warn('[assets] 货架目录读取失败（`pkg load <货架包>` 将退回老行为）: ' + e.message);
+            warn('[assets] 货架目录读取失败（`pkg load <货架包>` 将退回老行为）: ' + (e && e.message ? e.message : e));
           });
           return null;
         }).catch(function (e) {
-          warn('[assets] pkg 支持装载失败（pkg list/load 将不可用）: ' + e.message);
-          return null;
+          throw new Error('[assets] pkg 支持装载失败: ' + (e && e.message ? e.message : e));
         });
       }).then(function () {
         // ★ E 线桥的 MEMFS 装配（工单 70，2026-10-29）：**串在 ready 之前**，但只等
@@ -643,13 +749,8 @@
         st.ready = true;
         host.onReady(null);
       }).catch(function (e) {
-        if (e && e.__omcFatal) {
-          warn(e.message);
-          host.onReady(e);
-          return;
-        }
-        warn('[assets] 清单未就绪（无 assets/ 目录时属正常）: ' + e.message);
-        st.ready = true;
+        st.bootError = e;
+        warn((e && e.message) ? e.message : String(e));
         host.onReady(e);
       });
 

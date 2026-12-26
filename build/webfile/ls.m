@@ -51,8 +51,8 @@ function retval = ls (varargin)
       arg = args{k};
       if (! isempty (arg) && arg(1) == "-")
         ## Continuation needs "..." or Octave sees two statements.
-        error ("ls: options are not supported in this build (no shell); ...", ...
-               "call ls with a filename or glob pattern instead");
+        error (["ls: options are not supported in this build (no shell); ", ...
+                "call ls with a filename or glob pattern instead"]);
       endif
       ## One argument may itself be several space-separated names (upstream
       ## accepts `ls ("-l /usr/bin")`).  Split on whitespace so that form keeps
