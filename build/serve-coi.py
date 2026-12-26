@@ -54,6 +54,7 @@ COI_HEADERS = [
     ("Cross-Origin-Opener-Policy", "same-origin"),
     ("Cross-Origin-Embedder-Policy", "require-corp"),
 ]
+DEFAULT_MIME = "application/octet-stream"
 # ⚠️ .wasm 必须是 application/wasm：`WebAssembly.instantiateStreaming` 只认它；
 #    我们自己走 arrayBuffer 不受影响，但别的消费者（探针、第三方）会踩。
 MIME = {
@@ -61,7 +62,7 @@ MIME = {
     ".js": "text/javascript",
     ".mjs": "text/javascript",
     ".js.map": "application/json",
-    ".data": "application/octet-stream",
+    ".data": DEFAULT_MIME,
     ".json": "application/json",
     ".html": "text/html; charset=utf-8",
     ".css": "text/css",
@@ -92,7 +93,7 @@ def etag_for(st):
 
 
 def mime_for(path):
-    return MIME.get(os.path.splitext(path)[1].lower()) or "application/octet-stream"
+    return MIME.get(os.path.splitext(path)[1].lower()) or DEFAULT_MIME
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -214,28 +215,30 @@ def _e2e_cases():
             finally:
                 stop()
 
+    _TEST_BIN = "/a.bin"
+
     def _same_etag_304(port):
-        st, _b, h = _req(port, "/a.bin", {})
+        st, _b, h = _req(port, _TEST_BIN, {})
         et = h.get("ETag")
         if not et:
             return False
-        st2, body2, h2 = _req(port, "/a.bin", {"If-None-Match": et})
+        st2, body2, h2 = _req(port, _TEST_BIN, {"If-None-Match": et})
         return st2 == 304 and len(body2) == 0
 
     def _mismatch_200(port):
-        st, body, _h = _req(port, "/a.bin", {"If-None-Match": 'W/"deadbeef-0"'})
+        st, body, _h = _req(port, _TEST_BIN, {"If-None-Match": 'W/"deadbeef-0"'})
         return st == 200 and len(body) == 4096
 
     def _no_conditional_200(port):
-        st, body, h = _req(port, "/a.bin", {})
+        st, body, h = _req(port, _TEST_BIN, {})
         return st == 200 and len(body) == 4096 and h.get("Cache-Control") == "no-cache"
 
     def _304_headers_not_duplicated(port):
         """★ 反向：304 响应里 ETag/Cache-Control 各只许一份（实测踩过重复发的坑）。"""
-        st, _b, h = _req(port, "/a.bin", {})
+        st, _b, h = _req(port, _TEST_BIN, {})
         et = h.get("ETag")
         c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
-        c.request("GET", "/a.bin", headers={"If-None-Match": et})
+        c.request("GET", _TEST_BIN, headers={"If-None-Match": et})
         r = c.getresponse()
         r.read()
         names = [k.lower() for k, _v in r.getheaders()]
@@ -253,21 +256,23 @@ def _e2e_cases():
     return cases
 
 
+_TEST_ETAG = 'W/"1-2"'
+
 CASES = [
     ("带头 ⇒ 两个头都在", lambda: dict(headers_for("/x", True)) ==
      {"Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp"}),
     ("★ 不带头 ⇒ 一个头都不加（否则 8770 那台就测不出基础档）",
      lambda: headers_for("/x", False) == []),
     (".wasm ⇒ application/wasm", lambda: mime_for("/a/octave.wasm") == "application/wasm"),
-    (".data ⇒ 二进制（不是 text/plain）", lambda: mime_for("/octave.data") == "application/octet-stream"),
-    ("未知扩展名 ⇒ 二进制兜底", lambda: mime_for("/x.weird") == "application/octet-stream"),
+    (".data ⇒ 二进制（不是 text/plain）", lambda: mime_for("/octave.data") == DEFAULT_MIME),
+    ("未知扩展名 ⇒ 二进制兜底", lambda: mime_for("/x.weird") == DEFAULT_MIME),
     # ★ 缓存三态（2026-10-30，OM mail/030 实测逼出来的）：正 / 反 / 空
     ("给了 etag ⇒ 发 ETag + Cache-Control: no-cache",
-     lambda: dict(headers_for("/x", True, 'W/"1-2"')).get("Cache-Control") == "no-cache"
-     and dict(headers_for("/x", True, 'W/"1-2"')).get("ETag") == 'W/"1-2"'),
+     lambda: dict(headers_for("/x", True, _TEST_ETAG)).get("Cache-Control") == "no-cache"
+     and dict(headers_for("/x", True, _TEST_ETAG)).get("ETag") == _TEST_ETAG),
     ("★ 反向：任何路径都**不许**发 no-store（那是禁用缓存，实测每次重下 74 MB）",
      lambda: all("no-store" not in v
-                 for coi in (True, False) for et in (None, 'W/"1-2"')
+                 for coi in (True, False) for et in (None, _TEST_ETAG)
                  for _k, v in headers_for("/x", coi, et))),
     ("★ 空输入：没给 etag ⇒ 不发任何缓存头（不许编一个假 ETag）",
      lambda: [k for k, _ in headers_for("/x", True, None) if k in ("ETag", "Cache-Control")] == []),

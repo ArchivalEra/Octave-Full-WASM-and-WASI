@@ -189,25 +189,28 @@ def _fake(arch_map):
 
 
 def _selftest():
+    _HOST64 = "/x/host64.wasm"
+    _OCT_A = "a.oct"
+    _OCT_B = "b.oct"
     ok = []
     # ① 正常不报：三处都同档
-    fak = _fake({"host64.wasm": "wasm64", "a.oct": "wasm64", "b.oct": "wasm64"})
-    p, _ = check("w64", "/x/host64.wasm", ["/nope"], arch_of_=fak)
+    fak = _fake({"host64.wasm": "wasm64", _OCT_A: "wasm64", _OCT_B: "wasm64"})
+    p, _ = check("w64", _HOST64, ["/nope"], arch_of_=fak)
     # a/b 不在真目录里 ⇒ octs_in 收不到 ⇒ 会触发零值守卫；改用真临时目录
     d = tempfile.mkdtemp(prefix="lane-purity-")
-    for n in ("a.oct", "b.oct"):
+    for n in (_OCT_A, _OCT_B):
         open(os.path.join(d, n), "wb").write(b"\0asm\x01\0\0\0")
-    p, st = check("w64", "/x/host64.wasm", [d], arch_of_=fak)
+    p, st = check("w64", _HOST64, [d], arch_of_=fak)
     ok.append(("正常不报（宿主与 .oct 同档）", p == [] and st.get("oct_total") == 2))
 
     # ② 该报的必须报：.oct 错档（**反向断言** —— 判据不是恒真）
-    fak_bad = _fake({"host64.wasm": "wasm64", "a.oct": "wasm64", "b.oct": "wasm32"})
-    p, _ = check("w64", "/x/host64.wasm", [d], arch_of_=fak_bad)
+    fak_bad = _fake({"host64.wasm": "wasm64", _OCT_A: "wasm64", _OCT_B: "wasm32"})
+    p, _ = check("w64", _HOST64, [d], arch_of_=fak_bad)
     ok.append(("★ .oct 错档必须报（wasm32 混进 wasm64 车道）",
-               any("错档" in x for x in p) and "b.oct" in " ".join(p)))
+               any("错档" in x for x in p) and _OCT_B in " ".join(p)))
 
     # ③ 该报的必须报：宿主错档
-    fak_h = _fake({"host32.wasm": "wasm32", "a.oct": "wasm64", "b.oct": "wasm64"})
+    fak_h = _fake({"host32.wasm": "wasm32", _OCT_A: "wasm64", _OCT_B: "wasm64"})
     p, _ = check("w64", "/x/host32.wasm", [d], arch_of_=fak_h)
     ok.append(("★ 宿主错档必须报", any("宿主架构错档" in x for x in p)))
 
@@ -216,16 +219,16 @@ def _selftest():
     ok.append(("★ 没给 --host ⇒ 必须报（零值守卫）", any("零值守卫" in x for x in p)))
 
     # ⑤ 空输入必须报：.oct 目录空
-    p, _ = check("w64", "/x/host64.wasm", [tempfile.mkdtemp(prefix="lane-empty-")], arch_of_=fak)
+    p, _ = check("w64", _HOST64, [tempfile.mkdtemp(prefix="lane-empty-")], arch_of_=fak)
     ok.append(("★ .oct 集合为空 ⇒ 必须报（零值守卫）", any("零值守卫" in x for x in p)))
 
     # ⑥c ★ 死档 w64-base（2026-10-19 二次裁决）：任何形态必须**点名**报（与 threads 同待遇）
     d2 = tempfile.mkdtemp(prefix="lane-fb-")
-    open(os.path.join(d2, "a.oct"), "wb").write(b"\0asm\x01\0\0\0")
-    p_dead2, _s3 = check("w64-base", "/x/host64.wasm", [d2], arch_of_=fak)
+    open(os.path.join(d2, _OCT_A), "wb").write(b"\0asm\x01\0\0\0")
+    p_dead2, _s3 = check("w64-base", _HOST64, [d2], arch_of_=fak)
     ok.append(("★ 死档 w64-base 有 .oct ⇒ 仍必点名报（master 线无单线程形态）",
                any("死档" in x or "畸形" in x for x in p_dead2)))
-    p_dead3, _s4 = check("w64-base", "/x/host64.wasm", [tempfile.mkdtemp(prefix="lane-empty-")], arch_of_=fak)
+    p_dead3, _s4 = check("w64-base", _HOST64, [tempfile.mkdtemp(prefix="lane-empty-")], arch_of_=fak)
     ok.append(("★ 死档 w64-base 目录空 ⇒ 仍必点名报（不以空集逃逸）",
                any("死档" in x or "畸形" in x for x in p_dead3)))
     p_prod_none, _st2 = check("w64", "/x/host64.wasm", [tempfile.mkdtemp(prefix="lane-empty-")], arch_of_=fak)

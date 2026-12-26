@@ -1,7 +1,15 @@
+```json
+{
+  "status": "ready-for-agent",
+  "settling": {
+    "kind": "none",
+    "first_deliverable": "按文件聚堆清理自研代码中的静默 catch（明确失败路径、记日志或显式注释理由）"
+  }
+}
+```
+
 # 76 · GitRoll R5：空 `catch` 与异常吞没治理（202 条）
 
-**Status:** ready-for-agent
-**Settling:** 不存在 —— 本工单第一交付物：按文件聚堆清理自研代码中的静默 `catch`（明确失败路径、记日志或显式注释理由）
 
 **Source:** <https://github.com/ArchivalEra/Octave-Full-Wasm/issues/10>
 

@@ -26,8 +26,24 @@ _ZREFLECT = os.path.join(REPO, "zreflect")
 if _ZREFLECT not in sys.path:
     sys.path.insert(0, _ZREFLECT)
 
-from facts import fact  # noqa: E402
+from facts import fact as _fact  # noqa: E402
 from gate import activate_or_fatal, module_meta  # noqa: E402
+
+# Retained locally after Einfacht suite_seq=45 removed has_unprotected_bare_pipe
+# from check_facts_replay.py (gate.py now runs bash -o pipefail -c directly),
+# to keep existing FACTS.json command strings stable.
+_PIPE_QUOTED_RE = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
+_PIPE_GUARD_RE = re.compile(r"(?:pipefail|\btest\s+-[fde]|(?:\[\[|\[)\s+-[fde]\s)")
+
+
+def _has_unprotected_bare_pipe(cmd):
+    stripped = _PIPE_QUOTED_RE.sub(" ", str(cmd or "")).replace("||", " ")
+    return "|" in stripped and not _PIPE_GUARD_RE.search(cmd or "")
+
+
+def fact(value, cmd, *rest, **kw):
+    guarded = "set -o pipefail && " + cmd if _has_unprotected_bare_pipe(cmd) else cmd
+    return _fact(value, guarded, *rest, **kw)
 
 MODULE = module_meta(
     "Host data layer",

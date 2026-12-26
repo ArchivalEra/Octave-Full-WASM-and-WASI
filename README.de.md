@@ -8,7 +8,7 @@ Reine Client-Berechnung: Ihr Code wird nie auf einem Server ausgefuehrt.
 Diese README richtet sich an Menschen, die dieses Repository **bauen, erweitern oder
 debuggen**. Sie nennt vier Dinge: was das ist, welche Linie zu waehlen ist, wie schnell
 jede Linie ist und wo die massgeblichen Fakten liegen. Die Historie pro Charge steht in
-[`HISTORY.md`](HISTORY.md), der Live-Status in [`STATE.md`](STATE.md).
+[`history/`](history/), der Live-Status in [`STATE.md`](STATE.md).
 
 Alle drei Sprachfassungen werden gleichzeitig gepflegt; ein Push, der nur eine davon
 aktualisiert, wird vom pre-push-Gate abgelehnt.
@@ -22,11 +22,11 @@ Ein Interpreter, drei unabhaengig gepflegte Produktlinien. Die Aufteilung richte
 
 | Branch | Ziel | Voraussetzung | Frei |
 |---|---|---|---|
-| **`wasm32-final`** | wasm32, ein Thread | keine — **die einzige Linie ohne COI** | ja |
-| **`master`** | wasm64 + Threads | COI-Header + Multithreading | ja |
-| **`IllegalPerformance`** | wasm64 + Threads + Rust-Kernel | COI-Header | nein — patcht die Toolchain weg von der Upstream-Unterstuetzung |
+| **`wasm32`** (`product`-Modus) | wasm32, ein Thread | keine — **die einzige Linie ohne COI** | ja |
+| **`wasm64std`** (`w64-std`-Modus) | wasm64 + Threads | COI-Header + Multithreading | ja |
+| **`wasm64ip`** (`w64`-Modus) | wasm64 + Threads + Rust-Kernel | COI-Header | nein — patcht die Toolchain weg von der Upstream-Unterstuetzung |
 
-Wird `master` ohne `crossOriginIsolated` ausgeliefert, faellt die Seite **still** auf die
+Alle drei Produkte liegen auf einem einzigen `master`-Trunk. Ohne `crossOriginIsolated` faellt die Seite **still** auf die
 wasm32-Linie zurueck: kein Fehler, nur eine andere Linie. Eine Site zeigt genau zwei Zellen:
 `base` (wasm32) und `w64` (wasm64). Jeder andere Zellenname ist eine tote Linie, und ein
 Gate weist ihn ab.
@@ -38,7 +38,7 @@ Maschine (Median aus 5 warmen Laeufen); die wasm-Werte sind Mediane aus 3 versch
 Laeufen. Gemessen am 2026-10-07.
 
 Rohdaten: [`docs/charts/perf-data.json`](docs/charts/perf-data.json).
-Bericht und Log: `HISTORY.md` §5.96, `w64-logs/bigcompare-final.log`.
+Bericht und Log: `history/` (§5.96), `w64-logs/bigcompare-final.log`.
 
 ![Fuenf-Wege-Leistungsvergleich](docs/charts/perf-5way.svg)
 
@@ -113,7 +113,7 @@ nur uebernommen, wenn beide bestehen. Erneut ausfuehren:
 
 4. **Das Faktensystem.** Jede Aussage ueber den Build ist ein Ledger-Eintrag mit eigenem
    Nachfahrbefehl. [`FACTS.json`](FACTS.json) haelt die Zahlen, `STATE.md` den rein
-   maschinell gerenderten Live-Status, `HISTORY.md` die Append-only-Aufzeichnung, und
+   maschinell gerenderten Live-Status, `history/` die Append-only-Aufzeichnung, und
    `zreflect/` + `build/`-Gates pruefen, ob Dokumente, Artefakte und Ledger uebereinstimmen.
 
 Austauschbare Komponenten sind **Plugins mit Vertrag**, keine Build-Flags: Modustabellen-
@@ -144,8 +144,7 @@ Den Interpreter in eine eigene Seite einbetten: [`docs/embed-api.md`](docs/embed
 |---|---|
 | [`STATE.md`](STATE.md) | Live-Status — was jetzt wahr ist |
 | [`maintaince.md`](maintaince.md) | Richtung und Karte |
-| [`HISTORY.md`](HISTORY.md) | Append-only-Aufzeichnung pro Charge |
-| [`CONTEXT.md`](CONTEXT.md) | Glossar — eine massgebliche Definition pro Begriff |
+| [`history/`](history/) | Append-only-Aufzeichnung pro Charge und geloeste Tickets |
 | [`AGENTS.md`](AGENTS.md) | Betriebsvertrag fuer Mitarbeitende in diesem Repo |
 | [`FACTS.json`](FACTS.json) | Ledger der gemessenen Zahlen; jeder Schluessel traegt seinen Nachfahrbefehl |
 | [`build/lanes.json`](build/lanes.json) | Einzige Quelle des Linienwissens |
@@ -165,27 +164,27 @@ Den Interpreter in eine eigene Seite einbetten: [`docs/embed-api.md`](docs/embed
 group                           files        bytes
 site/                             228     332.8 MB
 release/                           13     115.7 MB
-build/                            460       3.3 MB
-test/                             165       1.1 MB
-history/                           72    1010.1 KB
-zreflect/                          34     773.2 KB
+build/                            412       2.5 MB
+history/                          120       1.8 MB
+test/                             169       1.1 MB
+zreflect/                          38       1.0 MB
 upstream-patches/                  20     435.1 KB
 bridge/                            20     303.5 KB
-(root)                             16     227.1 KB
+(root)                             16     231.6 KB
 vendor/                            21     123.5 KB
-reflect-local/                      3      95.2 KB
-docs/                              14      77.4 KB
-.githooks/                          6      57.8 KB
+reflect-local/                      3      99.1 KB
+docs/                              14      75.0 KB
+.githooks/                          6      56.2 KB
 .scratch/                          10      45.4 KB
-.github/                            6      27.6 KB
+questions/                         13      29.6 KB
+.github/                            6      27.5 KB
 dist/                               2      23.8 KB
-questions/                         13      20.3 KB
 upstream/                          18       4.1 KB
 cabi/                               4       3.4 KB
 embed/                              2       3.2 KB
-.zcode/                             1       1.6 KB
-wasi/                               2        844 B
-(total)                          1130     456.0 MB
+wasi/                               2        838 B
+.zcode/                             1        252 B
+(total)                          1138     456.3 MB
 ```
 
 Dateiliste: `git ls-files` — dieser Block ist eine Zusammenfassung, damit das README lesbar bleibt.

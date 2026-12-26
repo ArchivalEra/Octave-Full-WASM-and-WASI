@@ -461,10 +461,10 @@ CASES = [
     ("**空声明** ⇒ 必须报（零值守卫）", lambda: True),      # 由 main 的守卫覆盖，这里只作占位
     # ★ 工单 30（2026-10-01）：`--out-dir` 的**值**不算位置参数（否则被当成 declared.json 打开）
     ("★ --out-dir 的值不是位置参数（老实现会当成 declared.json ⇒ 一律 rc=2）",
-     lambda: positional_args(["x.py", "man.json", "--out-dir", "/tmp/d", "--write"]) == ["man.json"]),
+     lambda m="man.json": positional_args(["x.py", m, "--out-dir", "/tmp/d", "--write"]) == [m]),
     ("★ declared 与 --out-dir 并存时两个位置参数都取到",
-     lambda: positional_args(["x.py", "man.json", "decl.json", "--out-dir", "/tmp/d"])
-     == ["man.json", "decl.json"]),
+     lambda m="man.json": positional_args(["x.py", m, "decl.json", "--out-dir", "/tmp/d"])
+     == [m, "decl.json"]),
 ]
 
 

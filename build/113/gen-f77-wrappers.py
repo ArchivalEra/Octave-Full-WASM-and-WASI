@@ -81,20 +81,22 @@ HEAD = """/* 自动生成，别手改（生成器：build/113/gen-f77-wrappers.p
 #   包装的签名要与**调用方**完全一致，写成清一色 `void*` 会留下 `int` vs `void*` 的 mismatch
 #   （实测：不改这一处，76 条 mismatch 一条都消不掉）。
 ABI = "wasm32"
-_PTYPE = {"i64": "void*", "i32": "int", "f64": "double", "f32": "float"}
+_VOID_PTR = "void*"
+_VOID_ARG_FMT = "void *a%d"
+_PTYPE = {"i64": _VOID_PTR, "i32": "int", "f64": "double", "f32": "float"}
 
 
 def param_types(ca, k, abi):
     """按 ABI 出包装的参数类型表；wasm64 下前 k 个（要转发给 OpenBLAS 的）必须是指针宽度。"""
     if abi != "wasm64":
-        return ["void *a%d" % (i + 1) for i in range(len(ca))]
+        return [_VOID_ARG_FMT % (i + 1) for i in range(len(ca))]
     out = []
     for i, t in enumerate(ca):
         if t not in _PTYPE:
             raise SystemExit("FATAL: wasm64 ABI 下参数类型 %r 不在映射表里 ⇒ 拒绝生成" % t)
         # 指针写成 `void *aN`（与 wasm32 那条路的排版一致，纯粹为了生成物好读）
-        out.append(("void *a%d" if _PTYPE[t] == "void*" else "%s a%d") % (i + 1)
-                   if _PTYPE[t] == "void*" else "%s a%d" % (_PTYPE[t], i + 1))
+        out.append((_VOID_ARG_FMT if _PTYPE[t] == _VOID_PTR else "%s a%d") % (i + 1)
+                   if _PTYPE[t] == _VOID_PTR else "%s a%d" % (_PTYPE[t], i + 1))
     bad = [i + 1 for i, t in enumerate(ca[:k]) if t != "i64"]
     if bad:
         raise SystemExit("FATAL: wasm64 ABI 下前 %d 个参数里第 %s 个不是指针宽度 ⇒ 拒绝生成"
@@ -176,14 +178,14 @@ def render(pairs, exclude=None, extras=None):
                              % (sym, m - n))
         call_args = ", ".join(names)
         wargs = ", ".join(param_types(ca, k, ABI))
-        odecl = ", ".join(["void*"] * m)
+        odecl = ", ".join([_VOID_PTR] * m)
         if sym in special:
             # 透传：声明与 OpenBLAS 一致、原样转发（不碰返回约定）
             wrapper_ret = "void" if orr == "void" else ("double" if orr == "f64" else "int")
             # ⚠️ 包装的**参数表**与**调用实参**要用**参数名**；`odecl`（类型表）只给 extern 用。
             #    （第一版把 odecl 也用在了这两处 ⇒ 生成 `void f_(void*, void*) { g_(void*, void*); }`
             #     这种根本编不过的代码；自证当场抓到。）
-            par = ", ".join("void *a%d" % (i + 1) for i in range(m))
+            par = ", ".join(_VOID_ARG_FMT % (i + 1) for i in range(m))
             call = ", ".join("a%d" % (i + 1) for i in range(m))
             body = ("extern %s ob_%s(%s);\n"
                     "%s %s(%s) { ob_%s(%s); }" % (wrapper_ret, sym, odecl,
@@ -218,17 +220,17 @@ def render(pairs, exclude=None, extras=None):
         lines.append("")
     # extras：透传包装（声明与**量到的**签名一致；非 void 返回要 return）
     for sym, argc, ret in extras:
-        par = ", ".join("void *a%d" % (i + 1) for i in range(argc))
+        par = ", ".join(_VOID_ARG_FMT % (i + 1) for i in range(argc))
         call = ", ".join("a%d" % (i + 1) for i in range(argc))
         wret = {"void": "void", "i32": "int", "f64": "double", "f32": "float"}.get(ret)
         if wret is None:
             raise SystemExit("FATAL: extras 里 %s 的返回类型 %r 不认识 ⇒ 拒绝生成" % (sym, ret))
         if ret == "void":
             body = ("extern void ob_%s(%s);\nvoid %s(%s) { ob_%s(%s); }"
-                    % (sym, ", ".join(["void*"] * argc), sym, par, sym, call))
+                    % (sym, ", ".join([_VOID_PTR] * argc), sym, par, sym, call))
         else:
             body = ("extern %s ob_%s(%s);\n%s %s(%s) { return ob_%s(%s); }"
-                    % (wret, sym, ", ".join(["void*"] * argc), wret, sym, par, sym, call))
+                    % (wret, sym, ", ".join([_VOID_PTR] * argc), wret, sym, par, sym, call))
         lines.append(body)
         lines.append("")
     return "\n".join(lines), stats

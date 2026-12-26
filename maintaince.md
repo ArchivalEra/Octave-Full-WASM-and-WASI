@@ -9,34 +9,33 @@
 
 GNU Octave 11.3.0 → WebAssembly 的**全量浏览器运行时**（纯客户端计算，无服务端执行端点）：
 浏览器验收套件、带复跑命令的事实台账、每道先证明自己会红的闸门群——
-上游全量 fork/submodule 接入。可交付物 = 三格站点（base/w64/w64-base —— threads 档已删，HISTORY §5.108）+
+上游全量 fork/submodule 接入。可交付物 = 双格站点（`base` / `w64` —— `threads` 与 `w64-base` 已删）+
 嵌入接口层（UI 方开工包）。
-活跃开发前端 = **IllegalPerformance 分支**（Rust 补丁线——本仓唯一允许改 Octave 树
-补丁的线，用户拍板解除且不回主线）。
+统一单主干 = **`master`**（含 `wasm32` / `wasm64std` / `wasm64ip` 三产品，新实验另开分支）。
 
 ## 地图（真值在哪里）
 
 - **现在是什么**（活状态）：`STATE.md` —— 纯机器渲染（`AUTO:FACTS` + `AUTO:GATES`）；
-  历史叙事见 `HISTORY.md`，建筑原则见 `PRINCIPLES.md`。
+  历史叙事见 `history/`，建筑原则见 `PRINCIPLES.md`。
 - **测出来的数字**（唯一产地）：`FACTS.json`（源）+ `STATE.md` 的 AUTO 块（渲染）。
 - **事实系统**：**机制** = `zreflect/`（Einfacht Trust v2：gate 平台 /
   发现式名录 / 旋钮登记 / 复跑 / 陈旧 / 悬案 / 三语 README）；
   **本仓数据层** = `reflect-local/measure_octave.py` 与 `reflect-local/principles.json`；
   旋钮 = `knobs.json`；钩子由 `reflect-local/hook.py --chain` 链入 `.git/hooks/`。
 - **给 agent 的硬规矩**：`AGENTS.md`（路径铁律 / 三条不可违背 / 验收底线 / 批次收尾）。
-- **历史与事故**：`HISTORY.md`（append-only，`§5.x`）。
-- **悬案**：`.scratch/open-questions/issues/NN-*.md`（每条挂可执行结算件）。
+- **历史与事故**：`history/`（`§5.x` / `history/questions/`）。
+- **悬案**：`questions/NN-*.md`（每条挂可执行结算件）。
 - **机制/推断**：`build/113/NOTES-*.md`（jspi/threads[历史档案]/webgl/wasm64/hotpath/libm/plugins/upstream/precompile）。
 - **上游**：`upstream/`（18 submodule，5 fork 的 wasm 补丁分支）+ `build/upstream-lock.json`
   （无 git 上游的 URL+sha256）+ `build/113/NOTES-upstream.md`（升级 SOP）；
   **额外内容 `shelf/`**（第 19 个 submodule，`Octave-Extra-Content` 独立仓（private）：包档案 + 供给配方，
   每包一文件；pin 由 submodule commit 承载、字节由 sha256 承载）。
-- **两个"插件"别读混**（术语权威定义见 `CONTEXT.md`）：**部件插件**（构建期，换链进来的
+- **两个"插件"别读混**：**部件插件**（构建期，换链进来的
   库/旗标，影响全站产物）= `build/113/NOTES-plugins.md` + `build/plugins.json` +
   `plugin-check.py`；**Forge 按需插件**（运行期，用到才拉的包）= `build/113/NOTES-forge-ondemand.md`
   + `bridge/assets-loader.js` 的 `catalog()`/`install()` + `build/forge/__forge_install__.m`。
   ⚠️ `build/plugins.json` 里没有、也不该有 Forge 包。
-- **C 库配方**：`build/CLIBS.md`；**术语**：`CONTEXT.md`；**部署**：`DEPLOY.md`。
+- **C 库配方**：`build/CLIBS.md`；**部署**：`DEPLOY.md`。
 - **给 agent 的方法学**：`docs/agents/`（memory / fact-system / issue-tracker / upstream-issues）。
 
 ## 方向
@@ -108,11 +107,11 @@ GNU Octave 11.3.0 → WebAssembly 的**全量浏览器运行时**（纯客户端
 | 线 | 产物 | 用户可达性 / 许可 |
 |---|---|---|
 | **wasm32** | wasm32 单线程（无 `-pthread`） | **无 COI 要求**（一石二鸟：避开 wasm64 问题 + 免 `SharedArrayBuffer` 门槛）⇒ 任何浏览器 |
-| **master** | wasm64 **多线程** | **COI + 新浏览器内核**是踏入条件（Safari 一年前已支持 wasm64）。**不存在"单线程 wasm64"产品线**——`w64-base` 只是站点回退格 |
-| **IllegalPerformance** | wasm64 多线程 + Rust 补丁 | **non-free**（"脱离开源社区"）；主线榨干之前不开 |
+| **wasm64std** | wasm64 **多线程** | **COI + 新浏览器内核**是踏入条件（Safari 一年前已支持 wasm64）。**不存在"单线程 wasm64"产品线** |
+| **wasm64ip** | wasm64 多线程 + Rust 补丁 | **non-free**（维护口径，AGPL-3.0-or-later）；同主干 `master`（`w64` 模式） |
 
 **分档的唯二依据 = 用户能否使用 + 是否 non-free。与性能无关**（"极限性能"是构建旋钮，不是分档依据）。
-站点曾是四格（base/threads/w64/w64-base）选档矩阵；**threads 格已于 2026-10-17 删除**（HISTORY §5.108），现役站点 = 三格（base/w64/w64-base），站点只是展示层——**试验场绑定三个分支**（wasm32-final / master / IllegalPerformance）。
+现役站点只有两格（`base` / `w64`；`threads` 与 `w64-base` 已删除），**单主干 `master` 统一承载三产品**（新实验另开分支，不向站点加格）。
 
 ## 分支模型（三线独立，2026-10-07 定稿）
 

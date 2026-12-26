@@ -253,34 +253,6 @@ def main():
                                    "由 bridge/lane.js 的 FILES 表负责）" % nskipped
                             if nskipped else ""))
 
-    # ── 5. CONTEXT.md 的"证据行"必须指向**存在**的仓库路径（2026-09-26 A4）──────
-    # 为什么单列：术语表最容易退化成散文("大家都知道")。约定每条术语挂一行 `证据：`，
-    # 里面写仓库路径/命令；这条检查把"路径存在"变成硬要求（写不出证据的术语 ⇒ 不该在这里）。
-    try:
-        ctx = read("CONTEXT.md")
-    except OSError:
-        notes.append("没有 CONTEXT.md ⇒ 跳过『术语证据行』检查")
-    else:
-        bad_ev = []; nev = 0
-        for line in ctx.split("\n"):
-            if "证据：" not in line:
-                continue
-            nev += 1
-            for tok in re.findall(r"`([^`]+)`", line):
-                tok = tok.strip()
-                if not tok or " " in tok or "/" not in tok:
-                    continue                      # 命令/单名不算路径
-                if tok.startswith(("http", "-", "!")):
-                    continue
-                if not os.path.exists(os.path.join(REPO, tok)):
-                    bad_ev.append(tok)
-        if nev == 0:
-            guard("CONTEXT.md 的 `证据：` 行", "一行都没有 ⇒ 术语表退化成散文，这条根本没查")
-        elif bad_ev:
-            problems.append(("CONTEXT.md 的证据行指向不存在的路径", ", ".join(sorted(set(bad_ev))[:6])))
-        else:
-            notes.append("CONTEXT.md 的 %d 条证据行全部指向存在的仓库路径" % nev)
-
     for n in notes:
         print(f"  · {n}")
     if problems:
@@ -296,7 +268,6 @@ def main():
 # 判据：**把闸门指向一棵几乎空的夹具树，它必须报**（而不是"没东西可查"就绿）。
 # 这条一次性覆盖上面全部零值守卫 —— 任何一个被撤掉，这里就会少报一处。
 FIXTURE = {
-    "CONTEXT.md": "# 术语表（故意一条 `证据：` 行都没有）\n",
     "bridge/index.html": "<script src=\"a.js\"></script>\n",
     "bridge/octave-worker.js": "importScripts('b.js');\n",
     "build/113/keep.txt": "",

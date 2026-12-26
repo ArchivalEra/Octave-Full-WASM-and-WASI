@@ -19,11 +19,10 @@ HANDOFF 曾两度膨胀（1034 行 → 2026-09-26 瘦身 → 又涨回 612 行 �
 | **当前态** | `STATE.md`（活状态正文 + 文末机器块） | 人（正文）/ 机器（块） | `check-state.py`（陈旧断言 L1–L4）+ `zreflect/check_facts.py`（键引用/块一致） |
 | **数字（记忆主力）** | `FACTS.json`（源）→ `STATE.md` 的 `AUTO:FACTS`/`AUTO:GATES`（渲染） | 机器（`zreflect/facts.py` / `reflect-local/measure_octave.py`） | `zreflect/check_facts.py` |
 | 规则 / 纪律 / 硬坑 | `AGENTS.md` + `PRINCIPLES.md`（机制不可绕过） | 人 + 机器渲染 | `zreflect/check_facts.py` + `zreflect/doc.py` |
-| 批次过程 / 事故 / 翻案 | `HISTORY.md`（append-only） | 人（**收尾当场写**，别攒） | `zreflect/check_history.py` |
-| 未结案的问题 | `.scratch/open-questions/issues/NN-*.md` | agent / 人 | `zreflect/check_questions.py` |
+| 批次过程 / 事故 / 翻案 | `history/`（`§5.x` / `history/questions/`） | 人（**收尾当场写**，别攒） | `zreflect/check_history.py` |
+| 未结案的问题 | `questions/NN-*.md` | agent / 人 | `zreflect/check_questions.py` |
 | 机制 / 推断 | `build/113/NOTES-*.md`（须注明"哪个实验能结案"） | 人 | 无（推断不是实测，禁入活状态） |
-| 被推翻的断言 | `retractions.json` | 人 | `zreflect/check_retractions.py`（重现即红） |
-| 术语 | `CONTEXT.md` | 人 | `.githooks/check-consistency.py`（证据行） |
+| 术语与事实索引 | `STATE.md` + `FACTS.json` | 人 + 机器 | `zreflect/check_facts.py` |
 | 会话注入 | `python3 zreflect/next.py` | 机器 | `reflect-local/hook.py` |
 
 ## HANDOFF 的写作规则（1–3 有闸门背书，4–5 是纪律）

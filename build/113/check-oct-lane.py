@@ -211,20 +211,22 @@ def selftest():
     import tempfile
     d = tempfile.mkdtemp()
     cases = []
+    _TLS_MARK = b"...__emscripten_tls_init..."
+    _MAIN_JS = "main.js"
     try:
-        lane_ok = _mk(d, "lane_ok.oct", b"...__emscripten_tls_init...")
+        lane_ok = _mk(d, "lane_ok.oct", _TLS_MARK)
         lane_bad = _mk(d, "lane_bad.oct", b"...nothing...")
         base_ok = _mk(d, "base_ok.oct", b"...nothing...")
-        base_bad = _mk(d, "base_bad.oct", b"...__emscripten_tls_init...")
+        base_bad = _mk(d, "base_bad.oct", _TLS_MARK)
         lane_guard = _mk(d, "lane_guard.oct",
-                         b"...__emscripten_tls_init...__cxa_guard_acquire...")
+                         _TLS_MARK + b"__cxa_guard_acquire...")
         base_guard = _mk(d, "base_guard.oct", b"...__cxa_guard_release...")
         # ── 判据③ 的夹具：合成 wasm（真 import/export 段）+ 主模块导出 + 胶水 ──
         import wasm_symbols as W
         def _wasm(name, imp=(), exp=(), tls=True):
             """合成模块：**真**的 import/export 段；TLS 标记**追加在文件尾**
             （不能插在 header 与段之间 —— 那会把段 id 挤位，判据读到的就不是真段了）。"""
-            body = W.make_wasm(imp, exp) + (b"...__emscripten_tls_init..." if tls else b"")
+            body = W.make_wasm(imp, exp) + (_TLS_MARK if tls else b"")
             p = os.path.join(d, name)
             with open(p, "wb") as fh:
                 fh.write(body)
@@ -232,7 +234,8 @@ def selftest():
         for sub in ("oct-threads", "oct", "octdir-threads/statistics", "octdir/statistics"):
             os.makedirs(os.path.join(d, sub), exist_ok=True)
         main_w = _wasm("main.wasm", exp=("pthread_self", "emscripten_builtin_memalign"))
-        with open(os.path.join(d, "main.js"), "w", encoding="utf-8") as fh:
+        main_js = os.path.join(d, _MAIN_JS)
+        with open(main_js, "w", encoding="utf-8") as fh:
             fh.write("var wasmImports={foo:function(){}};")      # 胶水提供 `foo`
         # 成对模块①：车道多出的 3 个（pthread_self=主模块导出、foo=胶水、共有的 dgemm_）
         _wasm("oct-threads/pair.oct", imp=("dgemm_", "pthread_self", "foo"))
@@ -264,10 +267,10 @@ def selftest():
             # ★ 判据③：真事故（slicot 少链 common.oct.o）的形状
             ("★ 车道模块多出主模块/胶水都给不了的导入 ⇒ 必须报",
              lambda: any("多出的导入" in p for p in check(
-                 LANE3, BASE3, main_w, os.path.join(d, "main.js"))[0])),
+                 LANE3, BASE3, main_w, main_js)[0])),
             ("★ 判据③ 干净时只报成对的那些、不报其它",
              lambda: all("多出的导入" not in q for q in check(
-                 PAIR, PAIR_BASE, main_w, os.path.join(d, "main.js"))[0])),
+                 PAIR, PAIR_BASE, main_w, main_js)[0])),
             ("★ 主模块/胶水路径不存在 ⇒ 必须报（零值守卫：不许静默当通过）",
              lambda: bool(check([lane_ok], [base_ok], "/tmp/nope.wasm", "/tmp/nope.js")[0])),
             ("★ 没给 --main-wasm ⇒ 只记「判据③没做」的 note，不算问题",
@@ -280,7 +283,7 @@ def selftest():
              lambda: main([lane_ok]) in (0, 1)),
             ("★ 命令行认 --main-wasm/--main-glue（否则属性会和路径混在一起）",
              lambda: main([lane_ok, "--main-wasm", main_w, "--main-glue",
-                           os.path.join(d, "main.js")]) in (0, 1)),
+                           main_js]) in (0, 1)),
             ("★ 没给基础档 ⇒ 只记 note、不算问题（容器侧只能做正向）",
              lambda: check([lane_ok], None)[0] == [] and bool(check([lane_ok], None)[1])),
         ]

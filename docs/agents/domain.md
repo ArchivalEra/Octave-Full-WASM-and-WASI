@@ -4,67 +4,37 @@ How the engineering skills should consume this repo's domain documentation when 
 
 ## Before exploring, read these
 
-- **`CONTEXT.md`** at the repo root, or
-- **`CONTEXT-MAP.md`** at the repo root if it exists: it points at one `CONTEXT.md` per context. Read each one relevant to the topic.
-- **`docs/adr/`**: read ADRs that touch the area you're about to work in. In multi-context repos, also check `src/<context>/docs/adr/` for context-scoped decisions.
+- **`STATE.md`** at the repo root (live status, `AUTO:FACTS` and `AUTO:GATES`).
+- **`AGENTS.md`** and **`PRINCIPLES.md`** at the repo root (hard rules and architectural principles).
+- **`docs/adr/`**: if present, read ADRs that touch the area you're about to work in.
 
-If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
-
-> **本仓现状**（写成状态，别当承诺）：`CONTEXT.md` 存在（约 17 条术语，每条一行可复跑的证据）；
-> **`docs/adr/` 尚不存在**。所以技能现在只需读 `CONTEXT.md`，`docs/adr/` 那一步**静默跳过**。
+> **本仓现状**（写成状态，别当承诺）：原 `CONTEXT.md` 与 `retractions.json` 已随 Einfacht Trust v2 升级退役；
+> 活状态与数字索引在 `STATE.md` + `FACTS.json`，不变式在 `invariants.json`，
+> 历史记录在 `history/`，`docs/adr/` 尚不存在（遇到缺席路径**静默跳过**）。
 
 ## File structure
 
-Single-context repo (most repos):
+Single-context repo:
 
-```
+```text
 /
-├── CONTEXT.md
-├── docs/adr/
-│   ├── 0001-event-sourced-orders.md
-│   └── 0002-postgres-for-write-model.md
-└── src/
+├── STATE.md
+├── AGENTS.md
+├── PRINCIPLES.md
+├── FACTS.json
+├── invariants.json
+└── history/
 ```
 
-Multi-context repo (presence of `CONTEXT-MAP.md` at the root):
+**本仓 = 单上下文**（无 `CONTEXT-MAP.md` 或 `packages/*` 多包结构）。
 
-```
-/
-├── CONTEXT-MAP.md
-├── docs/adr/                          ← system-wide decisions
-└── src/
-    ├── ordering/
-    │   ├── CONTEXT.md
-    │   └── docs/adr/                  ← context-specific decisions
-    └── billing/
-        ├── CONTEXT.md
-        └── docs/adr/
-```
+## Use the repo's vocabulary
 
-**本仓 = 单上下文**（根一个 `CONTEXT.md`）。判断依据：没有 `CONTEXT-MAP.md`，
-也没有 `pnpm-workspace.yaml` / 多包 `packages/*`。
+When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the canonical terms from `AGENTS.md`, `PRINCIPLES.md`, and `FACTS.json`:
 
-## Use the glossary's vocabulary
+> 本仓语言纪律：代码/DOM 名字不改；"闸门"这类多义词按具体职责具名（提交前检查 / 运行时能力门 / 保活闸门 / 三列一致性闸门）。
 
-When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `CONTEXT.md`. Don't drift to synonyms the glossary explicitly avoids.
+## 本仓的约束来源：`invariants.json`
 
-If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
-
-> 本仓有**一条本地的语言纪律**（`CONTEXT.md` 开头那段）：代码/DOM 名字不改；
-> "闸门"这类多义词在术语表里**拆成具名术语**（提交前六项检查 / 机制门①②③ / 运行时能力门 /
-> 保活闸门 / 三列一致性闸门），旧写法保留为别名。写工单标题时用**具名**那个，别单写"闸门"。
-
-## Flag ADR conflicts
-
-If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:
-
-> _Contradicts ADR-0007 (event-sourced orders), but worth reopening because…_
-
-## 本仓的第三个来源：`retractions.json`
-
-`docs/adr/` 是"我们决定了 X"。`retractions.json` 是**"我们曾经断言 X，它被推翻了"** ——
-两者是不同的东西，别混。
-
-在提出任何针对本仓事实系统的改动前，**先读 `retractions.json`**：
-里面每条都是"已经查清并且**被推翻**"的断言，`zreflect/check_retractions.py` 会在它重新出现时报错。
-`HISTORY.md` 是 append-only 的历史（**不在扫描范围内**，里面的原文保留是对的）。
+`docs/adr/` 是"我们决定了 X"。`invariants.json` 是机器核对的硬约束，`zreflect/check_invariants.py` 会在违反时报错。
+`history/` 是 append-only 的历史目录（不在活状态扫描范围内，里面的原文保留是对的）。

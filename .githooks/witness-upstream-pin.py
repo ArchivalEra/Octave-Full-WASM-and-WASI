@@ -71,7 +71,7 @@ def _run(cmd):
 
 
 def check(spec, run=_run):
-    """纯逻辑：返回见证输出串。docker 命令按宿主现实要 sudo。"""
+    """纯逻辑：返回见证输出串。"""
     pins = [p for p in (spec.get("pins") or [])
             if p.get("kind") == "toolchain" and p.get("provisioned")] + \
            [p for p in (spec.get("pins") or [])
@@ -81,7 +81,7 @@ def check(spec, run=_run):
     drifts, skips = [], []
     for p in pins:
         if p["kind"] == "toolchain":
-            rc, out = run(["sudo", "-E", "docker", "exec", "o113", "emcc", "--version"])
+            rc, out = run(["docker", "exec", "o113", "emcc", "--version"])
             if rc != 0 or not out:
                 skips.append("%s: 读不到容器 emcc" % p["name"])
                 continue
@@ -89,7 +89,7 @@ def check(spec, run=_run):
                 drifts.append("%s: emcc 版本漂移（期望 %s，容器 %s）"
                               % (p["name"], p["expect_version"], out.splitlines()[0][:40]))
         else:
-            rc, out = run(["sudo", "-E", "docker", "exec", "o113",
+            rc, out = run(["docker", "exec", "o113",
                            "cat", os.path.join(p["container_path"], ".upstream-pin")])
             if rc != 0 or not out:
                 skips.append("%s: 读不到容器树 stamp（未供给？）" % p["name"])

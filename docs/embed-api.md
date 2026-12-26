@@ -9,18 +9,17 @@
 >   （Qt 前端的实现 = `/src/work/octave-11.3.0/libgui/src/qt-interpreter-events.h`）
 > · 提取命令：`docker exec o113 grep -E '^\s*virtual .*\(' <头文件路径>`
 >
-> **状态图例**：✅ = 现有原语已覆盖（接口名给出）；**✅e = 已由 `bridge/octave-embed.js` 实现**（工单 38，2026-10-02；建立在 ✅ 原语之上，不改 wasm）。
-> 🔜（原拟）项已全部落地为 ✅e；接口表保留 🔜 字样的历史行由实现行取代；➖ = 官方有、Web 场景不适用（如实标注，不是漏）。
+> **状态图例**：✅ = 现有原语已覆盖（接口名给出）；**✅e = 已由 `bridge/octave-embed.js` 实现**（工单 38，2026-10-02；建立在 ✅ 原语之上，不改 wasm）；➖ = 官方有、Web 场景不适用（如实标注，不是漏）。
 
 ## 0. 分层（前端 agent 需要知道的全部结构）
 
 ```
 ┌─ 你的 UI（REPL / 教学页 / Notebook）────────────────────────┐
 │  只面对本表：octave.* 命令 + octave.on.* 事件订阅             │
-├─ bridge/octave-embed.js（🔜 拟新增：promise 化薄封装，本表实现层）─┤
+├─ bridge/octave-embed.js（✅e promise 化薄封装，本表实现层）───┐
 ├─ bridge/octave-core.js（✅ 内核：Module 配置/启动链/资产/IDBFS/能力门）─┤
 ├─ createOctaveHost（✅ 页面适配器工厂：print/stdin/clicks/doc 9 件接口）─┤
-├─ wasm 三档（base/w64/w64-base；threads 已删 2026-10-17；选档由 bridge/lane.js 自动）────┤
+├─ wasm 双格（base/w64；threads 与 w64-base 已删；选档由 bridge/lane.js 自动）─┤
 └──────────────────────────────────────────────┘
 ```
 
@@ -56,11 +55,11 @@
 | 回答解释器的输入请求 | `octave.input(text)`（预填 stdin 队列 —— 默认实例的 stdinLine 先读队列再 prompt）；实时对话框接管 = UI 提供自己的 host（进阶，docs/embed-api §3） | ✅e |
 | 工作区/历史/目录查询 | 见 §1 对应行（✅e） | ✅e |
 | 画图 | `octave.eval("plot(…)")` → 上屏（⚠ embed 页面 GL 边界见 §1 copy_image 行）；`octave.on.figure(cb)` + `octave.figures.export()` | ✅e / ⚠ 边界 |
-| **画图（数据驱动，推荐）** | **`octave.figures.geometry()`** → Promise<{ok, geometry}>：**直接走图形对象树导出**（xlim/ylim/标题/轴标 + line 的 x/y/color/linewidth/linestyle/marker + text），**不过 drawnow/GL** ⇒ embed 页 GL 边界对本通道不适用；UI 用 WebGPU/任何渲染器自绘。实测 14 断言全绿（`probe-figures-geometry`，GPU 回读 red=777/blue=573）；参考渲染器 `bridge/embed-wgsl.html`（WGSL line-strip，站点页 `wgsl-demo.html`） | ✅e（工单 50） |
+| **画图（数据驱动，推荐）** | **`octave.figures.geometry()`** → Promise<{ok, geometry}>：**直接走图形对象树导出**（xlim/ylim/标题/轴标 + line 的 x/y/color/linewidth/linestyle/marker + text），**不过 drawnow/GL** ⇒ embed 页 GL 边界对本通道不适用；UI 用 WebGPU/任何渲染器自绘。实测 14 断言全绿（`probe-figures-geometry`，GPU 回读 red=777/blue=573）；参考渲染器 `bridge/embed-wgsl.html`（WGSL line-strip，站点页 `embed-wgsl.html`） | ✅e（工单 50） |
 | 文件上传/下载 | `octave.fs.download(name)`（Blob 下载）；上传 = UI 的 file input → `octave.fs.write`（webfilepick 队列桥仍在） | ✅e |
 | 音频播放/录音 | 队列桥现成（`webaudio`/`webaudiorec`）；embed 层透传即可 | ✅ |
 | 网络（urlread 等） | 同步 XHR 桥现成（`webnet`；注意 COI 下跨源需 CORP/CORS —— 已实测约束） | ✅ |
-| 选档（w64/w64-base/base…） | **UI 不用管**：`bridge/lane.js` 按 COI×memory64×清单自动选，embed 层透传实例 | ✅ |
+| 选档（w64/base…） | **UI 不用管**：`bridge/lane.js` 按 COI×memory64×清单自动选，embed 层透传实例 | ✅ |
 
 ## 3. 多实例与嵌入（`createOctaveHost` 的已知边界，UI 必须知道）
 
@@ -71,8 +70,8 @@
 
 ## 4. 交付物与验收（本接口线的"完成"定义）
 
-1. `bridge/octave-embed.js`：本表 🔜 项全部落地（零依赖、ES5 兼容、不破坏 77 套验收契约）。
-2. `docs/embed-api.md`（本文）：表 + 用法；每个 🔜 实现后改 ✅（带复跑命令）。
+1. `bridge/octave-embed.js`：接口表全部项已落地（零依赖、ES5 兼容、不破坏 77 套验收契约）。
+2. `docs/embed-api.md`（本文）：接口表 + 用法（已落地项标 ✅ / ✅e，并附复跑命令）。
 3. UI agent 上手页：`embed-demo.html`（每个接口一个可点按钮 + 输出面板，即"接口活文档"）。
 4. 验收：`accept-embed-api` **13 PASS / 0 FAIL**（2026-10-02，8854 实测；含 4 条反向断言）。
    复跑：`sh test/browser/run.sh test/browser/accept-embed-api.mjs <部署了 embed-demo.html 的站点>`。

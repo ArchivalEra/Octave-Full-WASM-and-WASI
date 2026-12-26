@@ -14,7 +14,7 @@
 #   SRC_OUT=/src/websrc/out-webgl2 sh build/promote-webgl.sh   # 用别的链接产物
 #
 # 做完之后**必须**跑全量回归（脚本最后会把命令打出来）：
-#   sh /mnt/hdd/octave-wasm-build/sweep.sh http://127.0.0.1:8761/
+#   sh build/sweep.sh http://127.0.0.1:8761/
 set -euo pipefail
 
 REPO=/mnt/hdd/zcode-projects/Octave-Full-Wasm
@@ -207,6 +207,6 @@ if [ "$DRY" = "0" ] && curl -s --noproxy '*' -o /dev/null --max-time 5 http://12
 else
   echo "  （8761 上没有服务 / dry-run ⇒ 跳过开机自检；上线前手动跑：sh build/check-boot.sh http://127.0.0.1:8761/）"
 fi
-echo "  1) sh /mnt/hdd/octave-wasm-build/sweep.sh http://127.0.0.1:8761/      # 全量"
+echo "  1) sh build/sweep.sh http://127.0.0.1:8761/                              # 全量"
 echo "  2) sh /mnt/hdd/zcode-projects/Octave-Full-Wasm/build/check-site-parity.sh --strict   # 三处一致（8761/8768/仓库 site）"
 echo "回退：cp -a $BAK/. $SITE/   （并把容器 $SRC_OUT 换回 $NONGL_BAK）"

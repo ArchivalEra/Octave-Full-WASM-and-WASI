@@ -27,8 +27,9 @@
 // 需要改 webgl_toolkit.cc（canvas 契约 + OffscreenCanvas）并**重链**，属 B5 phase 2。
 
 /* global OCTAVE, createOctaveAssets */
-let HOME = '/home/web_user';        // 由 opts.home 覆盖（多 worker 必须各用各的，否则同源撞同一个库）
 'use strict';
+
+let HOME = '/home/web_user';        // 由 opts.home 覆盖（多 worker 必须各用各的，否则同源撞同一个库）
 
 let BASE = '';                      // 由主线程第一条消息里的 opts.base 覆盖（默认同目录）
 let booted = false;      // 仅用于记录（就绪由 st.ready 表达）

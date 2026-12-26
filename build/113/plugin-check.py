@@ -26,12 +26,13 @@ REPO = os.environ.get("GATE_REPO") or os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEFAULT_SPEC = os.path.join(REPO, "build", "plugins.json")
 DEFAULT_SITE = os.environ.get("OCTAVE_WASM_BASE", "/mnt/hdd/octave-wasm-build") + "/site"
-LANE_FILES = ("octave.build.json",)
+BUILD_CARD = "octave.build.json"
+LANE_FILES = (BUILD_CARD,)
 
 
 def _load_declared(d):
     """读产物身份证的 declared；读不到 ⇒ None（调用方决定判不判）。"""
-    p = os.path.join(d, "octave.build.json")
+    p = os.path.join(d, BUILD_CARD)
     try:
         man = json.load(open(p, encoding="utf-8"))
     except (OSError, ValueError):
@@ -103,7 +104,7 @@ def _selftest():
         p = os.path.join(root, "" if lane == "base" else lane)
         os.makedirs(p, exist_ok=True)
         json.dump({"declared": declared},
-                  open(os.path.join(p, "octave.build.json"), "w"))
+                  open(os.path.join(p, BUILD_CARD), "w"))
         return root
 
     def rd(files):
@@ -116,12 +117,12 @@ def _selftest():
                          "probe": "mi_version", "applied": "-sMALLOC"}]}
     root = lane_dir(os.path.join(d, "s1"), "base", {"main_module": 2, "fonts": []})
     lane_dir(root, "w64", {"main_module": 2, "fonts": [], "malloc": "mimalloc"})
-    files1 = {os.path.join(root, "octave.build.json"): {"main_module": 2, "fonts": []},
-              os.path.join(root, "w64", "octave.build.json"): {"main_module": 2, "fonts": [], "malloc": "mimalloc"}}
+    files1 = {os.path.join(root, BUILD_CARD): {"main_module": 2, "fonts": []},
+              os.path.join(root, "w64", BUILD_CARD): {"main_module": 2, "fonts": [], "malloc": "mimalloc"}}
 
     def mkread(files):
         # 注入读取器的契约与 _load_declared 相同：收**目录**，自己拼文件名
-        return lambda p: files.get(os.path.join(p, "octave.build.json"))
+        return lambda p: files.get(os.path.join(p, BUILD_CARD))
 
     cases = [
         ("登记表形状守卫：合规 ⇒ 过",
@@ -135,21 +136,21 @@ def _selftest():
         ("★ R1 正向：登记 malloc 但产物没有 ⇒ 必须报（旋钮没生效）",
          lambda: any("旋钮没生效" in x for x in check_site(
              spec, root, read_declared=mkread({**files1,
-             os.path.join(root, "w64", "octave.build.json"): {"main_module": 2, "fonts": []}})))),
+             os.path.join(root, "w64", BUILD_CARD): {"main_module": 2, "fonts": []}})))),
         ("★ R2 反向：产物多出未登记键 ⇒ 必须报（链进去了却没登记）",
          lambda: any("未登记" in x for x in check_site(
              spec, root, read_declared=mkread({**files1,
-             os.path.join(root, "w64", "octave.build.json"): {"main_module": 2, "fonts": [], "malloc": "mimalloc", "libm": "sleef"}})))),
+             os.path.join(root, "w64", BUILD_CARD): {"main_module": 2, "fonts": [], "malloc": "mimalloc", "libm": "sleef"}})))),
         ("★ R1：产物身份证读不到 ⇒ 必须报（不许当通过）",
          lambda: any("读不到" in x for x in check_site(spec, root, read_declared=mkread({})))),
         ("★ R3 A/B：仅 --allow 轴不同 ⇒ 过（这正是 A/B 该有的形状）",
          lambda: check_ab(spec, "A", "B", ["malloc"],
-                          read_declared=mkread({"A/octave.build.json": {"malloc": "mimalloc", "simd": True},
-                                                "B/octave.build.json": {"malloc": "default", "simd": True}})) == []),
+                          read_declared=mkread({"A/" + BUILD_CARD: {"malloc": "mimalloc", "simd": True},
+                                                "B/" + BUILD_CARD: {"malloc": "default", "simd": True}})) == []),
         ("★ R3 A/B：非 allow 轴不同 ⇒ 必须报（混淆变量）",
          lambda: check_ab(spec, "A", "B", ["malloc"],
-                          read_declared=mkread({"A/octave.build.json": {"malloc": "mimalloc", "simd": True},
-                                                "B/octave.build.json": {"malloc": "mimalloc", "simd": False}})) != []),
+                          read_declared=mkread({"A/" + BUILD_CARD: {"malloc": "mimalloc", "simd": True},
+                                                "B/" + BUILD_CARD: {"malloc": "mimalloc", "simd": False}})) != []),
         ("★ R3 A/B：读不到 declared ⇒ 必须报",
          lambda: check_ab(spec, "A", "B", [], read_declared=mkread({})) != []),
     ]

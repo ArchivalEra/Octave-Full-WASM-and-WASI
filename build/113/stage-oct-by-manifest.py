@@ -116,10 +116,12 @@ def main(argv):
 
 
 # ── 自证（三类：按清单放对 / 缺件必报 / 同名要报）─────────────────────────────
+_TEST_GZIP = "gzip.oct"
+_TEST_SLICOT = "__control_slicot_functions__.oct"
 _MAN = {"assets": [
-    {"kind": "oct", "url": "assets/oct/gzip.oct"},
+    {"kind": "oct", "url": "assets/oct/" + _TEST_GZIP},
     {"kind": "octdir", "name": "control-oct", "base_url": "assets/octdir/control",
-     "files": ["is_matrix.oct", "__control_slicot_functions__.oct"]},
+     "files": ["is_matrix.oct", _TEST_SLICOT]},
 ]}
 
 
@@ -132,7 +134,7 @@ def _fixture():
     pkg = os.path.join(d, "src-pkg", "statistics")
     os.makedirs(core)
     os.makedirs(pkg)
-    for f in ("gzip.oct", "__control_slicot_functions__.oct"):
+    for f in (_TEST_GZIP, _TEST_SLICOT):
         open(os.path.join(core, f), "wb").write(b"\0asm" + f.encode())
     open(os.path.join(pkg, "is_matrix.oct"), "wb").write(b"\0asm")
     return d, [core, os.path.dirname(pkg)]
@@ -147,22 +149,22 @@ def selftest():
             ("按清单落件：3 个文件都在", lambda: n == 3 and not missing),
             ("★ 放在**核心**目录里的 slicot 模块被放到清单说的 `octdir-w64/control/`",
              lambda: os.path.exists(os.path.join(d, "assets", "octdir-w64", "control",
-                                                 "__control_slicot_functions__.oct"))),
+                                                 _TEST_SLICOT))),
             ("kind=oct 进 `oct-w64/`",
-             lambda: os.path.exists(os.path.join(d, "assets", "oct-w64", "gzip.oct"))),
+             lambda: os.path.exists(os.path.join(d, "assets", "oct-w64", _TEST_GZIP))),
             ("**缺件必须报**（把源指向空目录）",
              lambda: stage(d, [os.path.join(d, "nowhere")])[1] != []),
         ]
         # 同名冲突要报
         d2 = os.path.join(d, "src2")
         os.makedirs(d2, exist_ok=True)
-        open(os.path.join(d2, "gzip.oct"), "wb").write(b"\0asm")
+        open(os.path.join(d2, _TEST_GZIP), "wb").write(b"\0asm")
         cases.append(("★ 同名 .oct 出现两次 ⇒ 必须报出来",
                       lambda: stage(d, srcs + [d2])[2] != []))
         n_w64, _, _ = stage(d, srcs, lane="w64")
         cases.append(("★ --lane w64 落件进 oct-w64/ 与 octdir-w64/",
-                      lambda: n_w64 == 3 and os.path.exists(os.path.join(d, "assets", "oct-w64", "gzip.oct"))
-                      and os.path.exists(os.path.join(d, "assets", "octdir-w64", "control", "__control_slicot_functions__.oct"))))
+                      lambda: n_w64 == 3 and os.path.exists(os.path.join(d, "assets", "oct-w64", _TEST_GZIP))
+                      and os.path.exists(os.path.join(d, "assets", "octdir-w64", "control", _TEST_SLICOT))))
         bad = 0
         for name, fn in cases:
             try:

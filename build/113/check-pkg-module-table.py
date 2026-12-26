@@ -144,15 +144,19 @@ def main(argv):
 
 
 # ── 自证（三类用例齐）────────────────────────────────────────────────────────
+_SRC_LTI = "lti_input_idx.cc"
+_OCT_POLY = "polybool_mrf.oct"
+_SRC_POLY = "polybool_mrf.cc"
+_SRC_CONN = "connector.cpp"
 _SHELL = {
-    "control": [{"name": "lti_input_idx.oct", "sources": ["lti_input_idx.cc"], "flags": []}],
-    "geometry": [{"name": "polybool_mrf.oct",
-                  "sources": ["polybool_mrf.cc", "connector.cpp"], "flags": ["-DX"]}],
+    "control": [{"name": "lti_input_idx.oct", "sources": [_SRC_LTI], "flags": []}],
+    "geometry": [{"name": _OCT_POLY,
+                  "sources": [_SRC_POLY, _SRC_CONN], "flags": ["-DX"]}],
 }
 _DATA = {
-    "control": [{"name": "lti_input_idx.oct", "sources": ["lti_input_idx.cc"], "flags": []}],
-    "geometry": [{"name": "polybool_mrf.oct",
-                  "sources": ["polybool_mrf.cc", "connector.cpp"], "flags": ["-DX"]}],
+    "control": [{"name": "lti_input_idx.oct", "sources": [_SRC_LTI], "flags": []}],
+    "geometry": [{"name": _OCT_POLY,
+                  "sources": [_SRC_POLY, _SRC_CONN], "flags": ["-DX"]}],
 }
 
 

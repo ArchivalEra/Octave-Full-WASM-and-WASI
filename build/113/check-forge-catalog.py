@@ -56,6 +56,10 @@ import tarfile
 
 REPO = os.environ.get("GATE_REPO") or os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+FORGE_CATALOG_JSON = "forge-catalog.json"
+OCT_ARCH_PY = "oct-arch.py"
+OMC_WASM = "OpenModelicaCompiler_bg.wasm"
+OMC_JS = "OpenModelicaCompiler.js"
 
 
 def sha256_file(path):
@@ -109,7 +113,7 @@ def check(site, shelf, repo=REPO, sha_of=sha256_file, has_oct=tarball_has_oct):
     """纯逻辑（自证注入 sha_of/has_oct）。返回 (problems, skips)。"""
     shelf_dir = os.path.join(repo, shelf) if not os.path.isabs(shelf) else shelf
     site_dir = os.path.join(repo, site) if not os.path.isabs(site) else site
-    cat_path = os.path.join(site_dir, "assets", "forge-catalog.json")
+    cat_path = os.path.join(site_dir, "assets", FORGE_CATALOG_JSON)
 
     if not os.path.isdir(os.path.join(shelf_dir, "packages")):
         return [], ["货架不在（%s/packages 读不到 —— submodule 未初始化？）" % shelf]

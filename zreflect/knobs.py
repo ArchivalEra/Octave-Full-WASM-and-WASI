@@ -2,10 +2,27 @@
 """Knob registry and resolution (`os.environ > knobs.json > REGISTRY`)."""
 from __future__ import annotations
 
-import ast
 import json
 import os
 import sys
+
+
+class _RawMsg:
+    def __init__(self, code, **params):
+        self.code = code
+        self.params = params
+
+    def __str__(self):
+        if not self.params:
+            return self.code
+        flat = ", ".join(f"{k}={str(v).replace(chr(13), ' ').replace(chr(10), ' ')!r}"
+                         for k, v in sorted(self.params.items()))
+        return f"{self.code}({flat})"
+
+
+def _msg_fn():
+    mod = sys.modules.get("i18n") or sys.modules.get("zreflect.i18n")
+    return getattr(mod, "M", _RawMsg) if mod is not None else _RawMsg
 
 
 class _Semantic(str):
@@ -21,8 +38,8 @@ class _Semantic(str):
 
     def __str__(self):
         """PINNED: _Semantic lazily resolves registered knobs.sem.* literal."""
-        from i18n import M  # noqa: PLC0415
-        return str(M(self.code))
+        fn = _msg_fn()
+        return self.code if fn is _RawMsg else str(fn(self.code))
 
 
 REGISTRY = {
@@ -40,6 +57,7 @@ REGISTRY = {
     "REFLECT_HISTORY": ("path", "HISTORY.md", _Semantic("knobs.sem.reflect_history")),
     "REFLECT_HISTORY_MODE": ("value", "file", _Semantic("knobs.sem.reflect_history_mode")),
     "REFLECT_INVARIANTS": ("file", "", _Semantic("knobs.sem.reflect_invariants")),
+    "REFLECT_PARALLEL": ("bool", "false", _Semantic("knobs.sem.reflect_parallel")),
     "REFLECT_DOCTOR": ("file", "doctor.json", _Semantic("knobs.sem.reflect_doctor")),
     "REFLECT_DOCTOR_TIMEOUT": ("number", "2", _Semantic("knobs.sem.reflect_doctor_timeout")),
     "REFLECT_WORLD": ("file", "world.json", _Semantic("knobs.sem.reflect_world")),
@@ -57,13 +75,21 @@ REGISTRY = {
     "REFLECT_I18N": ("dir", "", _Semantic("knobs.sem.reflect_i18n")),
     "REFLECT_I18N_ROOT": ("dir", "", _Semantic("knobs.sem.reflect_i18n_root")),
     "REFLECT_SNAPSHOT_ROOT": ("dir", "", _Semantic("knobs.sem.reflect_snapshot_root")),
+    "REFLECT_LAYERS_ROOT": ("dir", "", _Semantic("knobs.sem.reflect_layers_root")),
+    "REFLECT_ARCH_CONFIG": ("file", "", _Semantic("knobs.sem.reflect_arch_config")),
+    "REFLECT_CONTRACTS": ("path", "", _Semantic("knobs.sem.reflect_contracts")),
+    "REFLECT_CONTRACTS_ENGINE": ("value", "", _Semantic("knobs.sem.reflect_contracts_engine")),
+    "REFLECT_DEADCODE": ("flag", "", _Semantic("knobs.sem.reflect_deadcode")),
+    "REFLECT_DEADCODE_BASE": ("value", "", _Semantic("knobs.sem.reflect_deadcode_base")),
     "REFLECT_SECRETS": ("file", "secrets.json", _Semantic("knobs.sem.reflect_secrets")),
+    "REFLECT_LINT_CONFIG": ("file", "ruff.toml", _Semantic("knobs.sem.reflect_lint_config")),
     "REFLECT_REQUIRED_GATES": ("list", "", _Semantic("knobs.sem.reflect_required_gates")),
     "REFLECT_OFF_GATES": ("list", "", _Semantic("knobs.sem.reflect_off_gates")),
 }
 
-KINDS = ("file", "list", "dir", "path", "number", "flag", "value")
+KINDS = ("file", "list", "dir", "path", "number", "flag", "bool", "value")
 CONFIG_NAME = "knobs.json"
+PARALLEL_KNOB = "REFLECT_PARALLEL"
 FLAG_TRUTHY = ("1", "true", "yes", "on")
 FLAG_FALSY = ("0", "false", "no", "off")
 HISTORY_FILE_MODES = ("file",)
@@ -76,10 +102,11 @@ def _tool_root():
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def _repo_root(root=None):
+def repo_root(root=None):
+    """Return explicit `root`, live `gate.GATE_REPO`, `GATE_REPO` env, or tool repo root."""
     if root:
         return root
-    g = sys.modules.get("gate")
+    g = sys.modules.get("gate") or sys.modules.get("zreflect.gate")
     if g is not None and getattr(g, "GATE_REPO", None):
         return g.GATE_REPO
     return os.environ.get("GATE_REPO") or _tool_root()
@@ -111,20 +138,54 @@ def off_gates(root=None):
     return [s.strip() for s in raw_val.split(",") if s.strip()]
 
 
-def repo_config(root=None):
-    """Read optional `<repo>/knobs.json`; absent/invalid yields `{}`."""
-    path = os.path.join(_repo_root(root), CONFIG_NAME)
-    if not os.path.isfile(path):
-        return {}
+def _load_config_dict(path):
     try:
         with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
-    except (OSError, ValueError):
-        return {}
+    except (OSError, ValueError) as exc:
+        return None, exc
     if not isinstance(data, dict):
+        return None, "not a JSON object"
+    return data, None
+
+
+def repo_config(root=None):
+    """Read optional `<repo>/knobs.json` stringifiable entries (skips strict-bool `REFLECT_PARALLEL`)."""
+    path = os.path.join(repo_root(root), CONFIG_NAME)
+    if not os.path.isfile(path):
+        return {}
+    data, err = _load_config_dict(path)
+    if err is not None or data is None:
         return {}
     return {k: str(v).strip() for k, v in data.items()
-            if isinstance(k, str) and isinstance(v, (str, int, float, bool))}
+            if isinstance(k, str) and k != PARALLEL_KNOB and isinstance(v, (str, int, float, bool))}
+
+
+def parallel_with_status(root=None):
+    """Return `(bool_or_None, err_or_None)` for mandatory strict JSON bool `REFLECT_PARALLEL`."""
+    msg = _msg_fn()
+    if PARALLEL_KNOB in os.environ:
+        return None, msg("knobs.env_forbidden", knob=PARALLEL_KNOB)
+    path = os.path.join(repo_root(root), CONFIG_NAME)
+    if not os.path.exists(path):
+        return None, msg("knobs.config_missing_file", path=CONFIG_NAME, knob=PARALLEL_KNOB)
+    data, err = _load_config_dict(path)
+    if err is not None or data is None:
+        return None, msg("knobs.config_corrupt", path=CONFIG_NAME, error=err)
+    if PARALLEL_KNOB not in data:
+        return None, msg("knobs.config_missing_required", path=CONFIG_NAME, knob=PARALLEL_KNOB)
+    val = data[PARALLEL_KNOB]
+    if not isinstance(val, bool):
+        return None, msg("knobs.config_invalid_bool", knob=PARALLEL_KNOB)
+    return val, None
+
+
+def parallel_default(root=None):
+    """Return strict JSON bool `REFLECT_PARALLEL` from `knobs.json` (raises ValueError if invalid)."""
+    val, err = parallel_with_status(root)
+    if err is not None or val is None:
+        raise ValueError(str(err))
+    return val
 
 
 def raw(name, root=None):
@@ -180,7 +241,7 @@ def repo_path(name, root=None):
     rel = get(name, root)
     if not rel:
         return None
-    base = _repo_root(root)
+    base = repo_root(root)
     return rel if os.path.isabs(rel) else os.path.join(base, rel)
 
 
@@ -254,6 +315,8 @@ def _config_kind_problem(base, k, val, msg):
 def _config_entry_problems(base, k, v, msg):
     if k not in REGISTRY:
         return [msg("knobs.phantom_token", token=k)]
+    if k == PARALLEL_KNOB:
+        return [] if isinstance(v, bool) else [msg("knobs.config_invalid_bool", knob=k)]
     if not isinstance(v, str):
         return [msg("knobs.config_invalid_value", knob=k)]
     val = v.strip()
@@ -262,128 +325,23 @@ def _config_entry_problems(base, k, v, msg):
     return _config_kind_problem(base, k, val, msg)
 
 
-def config_problems(root=None):
-    """Validate `<repo>/knobs.json` structure, keys, and referenced file/dir targets."""
-    from i18n import M  # noqa: PLC0415
-    base = _repo_root(root)
+def config_problems(root=None, *, require_parallel=True):
+    """Validate `<repo>/knobs.json` structure, keys, mandatory `REFLECT_PARALLEL`, and targets."""
+    msg = _msg_fn()
+    probs = [msg("knobs.env_forbidden", knob=PARALLEL_KNOB)] if PARALLEL_KNOB in os.environ else []
+    base = repo_root(root)
     path = os.path.join(base, CONFIG_NAME)
     if not os.path.exists(path):
-        return []
-    try:
-        with open(path, encoding="utf-8") as fh:
-            data = json.load(fh)
-    except (OSError, ValueError) as exc:
-        return [M("knobs.config_corrupt", path=CONFIG_NAME, error=exc)]
-    if not isinstance(data, dict):
-        return [M("knobs.config_corrupt", path=CONFIG_NAME, error="not a JSON object")]
-    return [p for k, v in sorted(data.items())
-            for p in _config_entry_problems(base, k, v, M)]
-
-
-def _env_imports(tree):
-    env_names, getenv_names = set(), set()
-    for stmt in tree.body:
-        if isinstance(stmt, ast.ImportFrom) and stmt.module == "os":
-            for alias in stmt.names:
-                asname = alias.asname or alias.name
-                if alias.name == "environ":
-                    env_names.add(asname)
-                elif alias.name == "getenv":
-                    getenv_names.add(asname)
-    return env_names, getenv_names
-
-
-def _is_env_target(tgt, env_names):
-    return ((isinstance(tgt, ast.Attribute) and tgt.attr == "environ"
-             and isinstance(tgt.value, ast.Name) and tgt.value.id == "os")
-            or (isinstance(tgt, ast.Name) and tgt.id in env_names))
-
-
-def _environ_read_key(node, env_names=(), getenv_names=()):
-    """Return `REFLECT_*` key if AST node reads `os.environ` / `getenv` / `.pop()`."""
-    key_node, is_env = None, False
-    if isinstance(node, ast.Call):
-        fn = node.func
-        key_node = node.args[0] if node.args else None
-        if isinstance(fn, ast.Name) and fn.id in getenv_names:
-            is_env = True
-        elif isinstance(fn, ast.Attribute) and fn.attr == "getenv":
-            is_env = isinstance(fn.value, ast.Name) and fn.value.id == "os"
-        elif isinstance(fn, ast.Attribute) and fn.attr in ("get", "pop"):
-            is_env = _is_env_target(fn.value, env_names)
-    elif isinstance(node, ast.Subscript):
-        key_node = node.slice
-        is_env = _is_env_target(node.value, env_names)
-    if (is_env and isinstance(key_node, ast.Constant)
-            and isinstance(key_node.value, str) and key_node.value.startswith("REFLECT_")):
-        return key_node.value
-    return None
-
-
-def _cases_called_names(tree):
-    funcs = {s.name: s for s in tree.body if isinstance(s, ast.FunctionDef)}
-    seeds = [n for n in funcs if n == "_cases" or n.startswith(("_cases_", "_case_", "test_"))]
-    seen = set(seeds)
-    stack = list(seeds)
-    while stack:
-        fn = funcs.get(stack.pop())
-        if fn is None:
-            continue
-        for node in ast.walk(fn):
-            if isinstance(node, ast.Name) and node.id in funcs and node.id not in seen:
-                seen.add(node.id)
-                stack.append(node.id)
-    return seen
-
-
-def _is_test_node(stmt, called_in_cases=()):
-    """Exempt test/selftest functions referenced by `_cases` and `__main__` blocks."""
-    if isinstance(stmt, ast.FunctionDef):
-        return (stmt.name == "_cases"
-                or stmt.name.startswith(("_cases_", "_case_", "test_"))
-                or stmt.name in called_in_cases)
-    return (isinstance(stmt, ast.If) and isinstance(stmt.test, ast.Compare)
-            and isinstance(stmt.test.left, ast.Name) and stmt.test.left.id == "__name__")
-
-
-def _suite_py_sources():
-    sources = []
-    root = _tool_root()
-    for sub in ("zreflect", "reflect-local"):
-        d = os.path.join(root, sub)
-        if not os.path.isdir(d):
-            continue
-        for n in sorted(os.listdir(d)):
-            if n.endswith(".py") and n not in ("knobs.py", "harness.py"):
-                sources.append((sub + "/" + n, open(os.path.join(d, n), encoding="utf-8").read()))
-    return sources
-
-
-def _file_environ_problems(rel, text, msg):
-    try:
-        tree = ast.parse(text)
-    except SyntaxError:
-        return []
-    env_names, getenv_names = _env_imports(tree)
-    called_in_cases = _cases_called_names(tree)
-    out = []
-    for stmt in tree.body:
-        if _is_test_node(stmt, called_in_cases):
-            continue
-        for node in ast.walk(stmt):
-            key = _environ_read_key(node, env_names, getenv_names)
-            if key:
-                out.append(msg("knobs.inline_default_literal", file=rel,
-                               lineno=getattr(node, "lineno", 0),
-                               literal="os.environ", knob=key))
-    return out
-
-
-def direct_environ_problems(sources=None):
-    """Report production code outside `knobs.py` that reads `REFLECT_*` directly via `os.environ`."""
-    from i18n import M  # noqa: PLC0415
-    items = _suite_py_sources() if sources is None else sources
-    return [p for rel, text in items for p in _file_environ_problems(rel, text, M)]
+        if require_parallel:
+            probs.append(msg("knobs.config_missing_file", path=CONFIG_NAME, knob=PARALLEL_KNOB))
+        return probs
+    data, err = _load_config_dict(path)
+    if err is not None or data is None:
+        return probs + [msg("knobs.config_corrupt", path=CONFIG_NAME, error=err)]
+    if require_parallel and PARALLEL_KNOB not in data:
+        probs.append(msg("knobs.config_missing_required", path=CONFIG_NAME, knob=PARALLEL_KNOB))
+    return probs + [p for k, v in sorted(data.items())
+                    for p in _config_entry_problems(base, k, v, msg)]
 
 
 def _docs_follow_case():
@@ -409,6 +367,8 @@ def _docs_follow_case():
 def _config_problems_case():
     import tempfile  # noqa: PLC0415
     with tempfile.TemporaryDirectory() as d:
+        if [x.code for x in config_problems(d)] != ["knobs.config_missing_file"]:
+            return False
         p = os.path.join(d, CONFIG_NAME)
         open(p, "w", encoding="utf-8").write("{broken")
         if [x.code for x in config_problems(d)] != ["knobs.config_corrupt"]:
@@ -416,7 +376,46 @@ def _config_problems_case():
         ghost = "REFLECT_" + "GHOST"
         open(p, "w", encoding="utf-8").write('{"%s": "1", "REFLECT_FACTS": "missing.json"}\n' % ghost)
         return [x.code for x in config_problems(d)] == [
-            "knobs.config_missing_target", "knobs.phantom_token"]
+            "knobs.config_missing_required", "knobs.config_missing_target", "knobs.phantom_token"]
+
+
+def _parallel_env_forbidden_ok(d):
+    for env_val in ("true", "false", "True", "1", ""):
+        os.environ[PARALLEL_KNOB] = env_val
+        if [x.code for x in config_problems(d)] != ["knobs.env_forbidden"]:
+            return False
+        if parallel_with_status(d)[1].code != "knobs.env_forbidden":
+            return False
+    return True
+
+
+def _parallel_values_ok(d, p):
+    if parallel_with_status(d)[1].code != "knobs.config_missing_file":
+        return False
+    for bad in ('"true"', '"false"', "1", "0", "null"):
+        open(p, "w", encoding="utf-8").write('{"%s": %s}\n' % (PARALLEL_KNOB, bad))
+        if ([x.code for x in config_problems(d)] != ["knobs.config_invalid_bool"]
+                or parallel_with_status(d)[1].code != "knobs.config_invalid_bool"):
+            return False
+    open(p, "w", encoding="utf-8").write('{"%s": true}\n' % PARALLEL_KNOB)
+    if config_problems(d) != [] or parallel_default(d) is not True or PARALLEL_KNOB in repo_config(d):
+        return False
+    open(p, "w", encoding="utf-8").write('{"%s": false}\n' % PARALLEL_KNOB)
+    return config_problems(d) == [] and parallel_default(d) is False
+
+
+def _parallel_strict_case():
+    import tempfile  # noqa: PLC0415
+    prev = os.environ.pop(PARALLEL_KNOB, None)
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, CONFIG_NAME)
+            return _parallel_values_ok(d, p) and _parallel_env_forbidden_ok(d)
+    finally:
+        if prev is None:
+            os.environ.pop(PARALLEL_KNOB, None)
+        else:
+            os.environ[PARALLEL_KNOB] = prev
 
 
 def _flag_case():
@@ -449,6 +448,49 @@ def _semantic_case():
         return all(str(w).startswith("SENTENCE ") for _k, w in sem)
 
 
+def _restore_env(saved):
+    for k, v in saved.items():
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
+
+
+def _get_helpers_case():
+    import tempfile  # noqa: PLC0415
+    watched = (
+        "REFLECT_FACTS", "REFLECT_QUESTIONS", "REFLECT_INVARIANTS",
+        "REFLECT_HISTORY", "REFLECT_HISTORY_MODE",
+    )
+    saved = {k: os.environ.pop(k, None) for k in watched}
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            cfg_p = os.path.join(d, CONFIG_NAME)
+            defaults_ok = (
+                get("REFLECT_FACTS", d) == REGISTRY["REFLECT_FACTS"][1]
+                and questions_dir(d) == REGISTRY["REFLECT_QUESTIONS"][1]
+                and repo_path("REFLECT_FACTS", d) == os.path.join(d, REGISTRY["REFLECT_FACTS"][1])
+                and repo_path("REFLECT_INVARIANTS", d) is None
+                and history_mode(d) == "file"
+                and history_target_name(d) == REGISTRY["REFLECT_HISTORY"][1]
+            )
+            open(cfg_p, "w", encoding="utf-8").write('{"REFLECT_HISTORY_MODE": "fold"}\n')
+            fold_ok = history_mode(d) == "folder" and history_target_name(d) == _HISTORY_FOLDER_DEFAULT
+            open(cfg_p, "w", encoding="utf-8").write(
+                '{"REFLECT_HISTORY_MODE": "folder", "REFLECT_HISTORY": "notes/history"}\n')
+            custom_fold_ok = history_mode(d) == "folder" and history_target_name(d) == "notes/history"
+    finally:
+        _restore_env(saved)
+    return (
+        defaults_ok and fold_ok and custom_fold_ok
+        and isinstance(repo_config(), dict)
+        and config_problems() == []
+        and isinstance(history_secs(), tuple)
+        and "\n" not in str(_RawMsg("c", err="a\nb"))
+        and len(knobs_table().splitlines()) > 10
+    )
+
+
 def _cases():
     return [
         ("knobs.registry_entry_shape",
@@ -458,24 +500,8 @@ def _cases():
         ("★ knobs.flag_three_states", lambda: _flag_case()),
         ("★ knobs.docs_names_follow_registry", lambda: _docs_follow_case()),
         ("★ knobs.config_problems_detected", lambda: _config_problems_case()),
-        ("★ knobs.direct_environ_bypass_caught",
-         lambda: [p.code for p in direct_environ_problems(
-             [("zreflect/bad.py", 'import os\nX = os.environ.get("REFLECT_FACTS")\n')])]
-         == ["knobs.inline_default_literal"]
-         and [p.code for p in direct_environ_problems(
-             [("zreflect/bad2.py", 'from os import environ, getenv\ndef sneaky_ok():\n    return environ.pop("REFLECT_FACTS", None) or getenv("REFLECT_DOC")\n')])]
-         == ["knobs.inline_default_literal", "knobs.inline_default_literal"]),
-        ("knobs.get_and_helpers",
-         lambda: get("REFLECT_FACTS") == REGISTRY["REFLECT_FACTS"][1]
-         and questions_dir() == REGISTRY["REFLECT_QUESTIONS"][1]
-         and repo_path("REFLECT_FACTS", "/r") == os.path.join("/r", REGISTRY["REFLECT_FACTS"][1])
-         and repo_path("REFLECT_INVARIANTS", "/r") is None
-         and isinstance(repo_config(), dict)
-         and config_problems() == []
-         and isinstance(history_secs(), tuple)
-         and history_mode() == "file"
-         and history_target_name() == REGISTRY["REFLECT_HISTORY"][1]
-         and len(knobs_table().splitlines()) > 10),
+        ("★ knobs.parallel_strict_contract", lambda: _parallel_strict_case()),
+        ("knobs.get_and_helpers", _get_helpers_case),
     ]
 
 

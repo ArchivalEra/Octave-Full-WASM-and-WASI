@@ -7,7 +7,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(REPO, "docs", "charts", "perf-data.json")
 d = json.load(open(DATA, encoding="utf-8"))
 work = d["workloads"]; series = d["series"]; ratios = d["ratios_IP_vs"]
-COLORS = {"native ref-BLAS": "#8a8f98", "native OpenBLAS x24": "#2b6cb0",
+REF_BLAS = "native ref-BLAS"
+OB_X24 = "native OpenBLAS x24"
+COLORS = {REF_BLAS: "#8a8f98", OB_X24: "#2b6cb0",
           "wasm32-final": "#dd6b20", "wasm64-NEXT": "#38a169",
           "IllegalPerformance": "#c53030"}
 

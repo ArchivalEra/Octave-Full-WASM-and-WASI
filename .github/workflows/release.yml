@@ -236,12 +236,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$TAG" out/*.identity.* --clobber
 
-      - name: 上传 identity 分片
-        if: env.PUBLISH == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" out/*.identity.* --clobber
-
       # ── ⑥ 发布后反读（本仓翻案 R-012：关于 release 的声明只能由读 release 来核）
       - name: 判据 ⑤ 反读：下载已发布资产逐条核
         if: env.PUBLISH == 'true'

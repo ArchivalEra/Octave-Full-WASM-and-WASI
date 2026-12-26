@@ -18,8 +18,9 @@
 !history/*
 !history/questions/
 !history/questions/*
+!history/notes/
+!history/notes/*
 !AGENTS.md
-!CONTEXT.md
 !DEPLOY.md
 !PRINCIPLES.md
 !FACTS.json
@@ -34,7 +35,6 @@
 !zreflect/lang/*.json
 !build/plugins.json
 !build/lanes.json
-!.githooks/check_readme_sync.py
 !.githooks/check-consistency.py
 !build/
 !reflect-local/
@@ -67,16 +67,13 @@
 !build/extra-content/golden/*
 !build/extra-content/bad/*
 !upstream-patches/octave-wasm-quantstack/*
-!upstream-patches/octave-wasm-quantstack/*
 !build/Makefile
 !bridge/octave-page.ts
 !bridge/embed-wgsl.html
 !build/build-embed-ts.sh
 !build/main.cc
 !build/NOTES.md
-!build/reconf.sh
-!build/reconf-batch1b.sh
-!build/reconf-batch1.sh
+!build/legacy-72/*
 !build/CLIBS.md
 !build/GAPS.md
 !build/GAPS-2.md
@@ -90,12 +87,10 @@
 !build/113/explain-diff.py
 !build/113/check-one-line-three-products.sh
 !build/113/coi-sw-origin-selftest.mjs
-!build/113/var-to-let.mjs
 !build/113/provision-omc-bridge.sh
 !build/build-inputs.json
 !build/113/patch-openblas-relaxed-fma.py
 !build/BENCH.md
-!build/reconf-bench.sh
 !build/plotbridge/*
 !build/webaudio/*
 !build/webaudiorec/*
@@ -104,10 +99,6 @@
 !build/fftw_threads_stub.c
 !build/second_stub.f
 !build/normalize_arpack.py
-!build/build_dldfcn.sh
-!build/reconf-pic.sh
-!build/rebuild-pic-libs.sh
-!build/build_oct.sh
 !build/make-dist.sh
 !build/lib/*
 !build/gates-selftest.sh
@@ -135,10 +126,8 @@
 !build/webshell/*
 !build/webshims/*
 !build/embed/*
-!build/113/probe-jspi/*
-!build/113/probe-jspi-worker/*
-!build/113/probe-threads/*
-!build/113/probe-blas-threads/*
+!build/113/probes/
+!build/113/probes/**
 !build/113/rust/*
 !build/113/rust/src/*
 !build/113/rust/.cargo/*
@@ -153,22 +142,16 @@
 !build/webio.cc
 !build/webimage.cc
 !build/webfilepick.cc
-!build/build_pkg_oct.sh
 !build/forge-fetch.py
-!build/forge-build.sh
 !test/browser/*.mjs
+!test/browser/manual/
+!test/browser/manual/*.mjs
 !test/fixtures/*
-!test/fixtures/libm-spike/*
-!test/fixtures/emcc6-probe/*
 !test/fixtures/ieee754/*
-!test/fixtures/xpow-spike/*
-!test/fixtures/xpow-spike/rust/*
-!test/fixtures/xpow-spike/rust/src/*
-!test/fixtures/xpow-spike/rust/.cargo/*
-!test/fixtures/sympy-pyc-ab/*
-!test/fixtures/sympy-perf/*
 !test/fixtures/pyodide-sync/*
-!test/fixtures/pyodide-sync/*
+!test/fixtures/archive/
+!test/fixtures/archive/**
+**/target/
 !bridge/p5canvas.js
 !bridge/octave-worker.js
 !bridge/octave-core.js
@@ -181,7 +164,6 @@
 !vendor/forge/*
 !vendor/extra/*
 !.githooks/update-readme.py
-!.githooks/check-consistency.py
 !.zcode/config.json
 !.githooks/check-whitelist.py
 !.githooks/check-wants.py
@@ -204,8 +186,7 @@
 
 # ── agent 工作流（2026-09-27）──────────────────────────────────────────────
 # `docs/agents/`：tracker 选型 / 三色标签 / 域文档消费规则（技能读这三份）。
-# `.scratch/open-questions/`：**悬案台账** —— 承重目录，不是草稿。
-#   其余 `.scratch/` 分支仍被开头的 `*` 拒掉 —— 只放行这一个 subtree。
+# `questions/`：**悬案台账** —— 承重目录，不是草稿（已从 `.scratch/open-questions/` 迁移）。
 !docs/agents/*
 !questions/
 !questions/*
@@ -242,11 +223,7 @@
 !bridge/octave-embed.js
 !bridge/embed-demo.html
 
-# 工单 05 结算件：G1 复现探针（main.cpp/side.c/page.html 一层放行）
-!build/113/probe-jspi-g1/*
-!build/113/faer-bench/*
-!build/113/faer-bench/src/*
-
+# 工单 05 结算件：G1 复现探针与 faer-bench（已归档至 build/113/probes/**）
 # 工单 20：页面资产批的受管辖入口
 !build/promote-pages.sh
 
@@ -275,15 +252,6 @@
 # 工单 27：E2 车道重建驱动（含 idle-exit 补丁幂等接线）
 !build/113/build-e2-lane.sh
 
-# In-repo native & WASI build caches/outputs
-build/native/src/
-build/native/obj/
-build/native/out/
-build/wasi/src/
-build/wasi/obj/
-build/wasi/out/
-!build/native/README.md
-!build/wasi/README.md
 !test/core/README.md
 !embed/
 !embed/*

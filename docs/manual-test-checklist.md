@@ -9,7 +9,7 @@
 > `link-web.sh:314` 对它硬 FATAL）⇒ 本清单不含 OSMesa 列；若日后复活 OSMesa
 > （配方在 git 历史 `graphics-osmesa` 分支），另开工单再补列。
 >
-> **纪律**：发现红项 ⇒ **各自开成新工单**（`.scratch/open-questions/issues/`，带 `Settling:`），
+> **纪律**：发现红项 ⇒ **各自开成新工单**（`questions/`，带 `Settling:`），
 > 别塞回工单 12。全部绿 ⇒ 回填工单 12 并附本文件的实际列。
 
 ## 0 · 环境登记（先填，后跑）
@@ -28,7 +28,7 @@
 |---|---|---|---|---|
 | 1.1 | 打开站点首页，等加载 | 页面出现提示符；控制台无未解释错误 | | 控制台出现非预期异常 = 红 |
 | 1.2 | 控制台跑 `window.__octaveReady` | `true` | | 30s 后仍 `false` = 红 |
-| 1.3 | 控制台跑 `__octaveCaps` | lane 与预期一致（带头+memory64 ⇒ w64；不带头 ⇒ base 或 w64-base） | | 选错档 = 红 |
+| 1.3 | 控制台跑 `__octaveCaps` | lane 与预期一致（带头+memory64 ⇒ w64；否则 ⇒ base） | | 选错档 = 红 |
 | 1.4 | 控制台跑 `Module.eval_string('2+2')` 的返回路径（或直接在提示符输 `2+2`） | `ans = 4` | | 计算错/无响应 = 红 |
 
 ## 2 · 触屏与指针

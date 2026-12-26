@@ -230,7 +230,6 @@ def main():
             # 缺块也算问题：三份都该有（这是本批修的那个缺陷的同族）
             rc = 2
     return rc
-    return 0
 
 
 if __name__ == "__main__":

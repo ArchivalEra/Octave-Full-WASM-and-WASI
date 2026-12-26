@@ -7,7 +7,7 @@ client-side compute: no server ever executes your code.
 
 This README is written for people who will **build, extend or debug** this repository.
 It states what the thing is, which line to pick, how fast each line is, and where the
-authoritative facts live. Per-batch history is in [`HISTORY.md`](HISTORY.md); live status
+authoritative facts live. Per-batch history is in [`history/`](history/); live status
 is [`STATE.md`](STATE.md).
 
 All three language versions are kept in sync; a pre-push gate rejects a push that updates
@@ -22,11 +22,11 @@ One interpreter, three independently maintained product lines. The split is deci
 
 | Branch | Target | Requirement | Free |
 |---|---|---|---|
-| **`wasm32-final`** | wasm32, single-threaded | none — **the only line that runs without COI** | yes |
-| **`master`** | wasm64 + threads | COI headers + multithreading | yes |
-| **`IllegalPerformance`** | wasm64 + threads + Rust kernels | COI headers | no — patches the toolchain away from upstream support |
+| **`wasm32`** (`product` mode) | wasm32, single-threaded | none — **the only line that runs without COI** | yes |
+| **`wasm64std`** (`w64-std` mode) | wasm64 + threads | COI headers + multithreading | yes |
+| **`wasm64ip`** (`w64` mode) | wasm64 + threads + Rust kernels | COI headers | no — patches the toolchain away from upstream support |
 
-Serving `master` without `crossOriginIsolated` silently drops the page to the wasm32 lane.
+All three products live on a single `master` trunk. Serving without `crossOriginIsolated` silently drops the page to the wasm32 lane.
 There is no error, just a different lane. A site displays exactly two cells: `base`
 (wasm32) and `w64` (wasm64). Any other cell name is a dead lane and a gate rejects it.
 
@@ -37,7 +37,7 @@ machine (median of 5 warm runs); wasm figures are medians of 3 interleaved runs.
 Measured 2026-10-07.
 
 Raw data: [`docs/charts/perf-data.json`](docs/charts/perf-data.json).
-Narrative and log: `HISTORY.md` §5.96, `w64-logs/bigcompare-final.log`.
+Narrative and log: `history/` (§5.96), `w64-logs/bigcompare-final.log`.
 
 ![Five-way performance comparison](docs/charts/perf-5way.svg)
 
@@ -109,7 +109,7 @@ both pass. Re-run: `bash test/fixtures/rustsort-spike/run-spike.sh`.
 
 4. **The fact system.** Every claim about the build is a ledger entry carrying its re-run
    command. [`FACTS.json`](FACTS.json) holds the numbers, `STATE.md` the rendered live
-   status, `HISTORY.md` the append-only record, and `zreflect/` + `build/` gates
+   status, `history/` the append-only record, and `zreflect/` + `build/` gates
    check that documents, artifacts and ledger agree.
 
 Swappable components are plugins with a contract rather than build flags: mode-table knob →
@@ -140,8 +140,7 @@ the interpreter in your own page: [`docs/embed-api.md`](docs/embed-api.md).
 |---|---|
 | [`STATE.md`](STATE.md) | Live status — what is true right now |
 | [`maintaince.md`](maintaince.md) | Direction and map |
-| [`HISTORY.md`](HISTORY.md) | Append-only per-batch record |
-| [`CONTEXT.md`](CONTEXT.md) | Glossary — one authoritative definition per term |
+| [`history/`](history/) | Append-only per-batch record and resolved tickets |
 | [`AGENTS.md`](AGENTS.md) | Operating rules for agents working here |
 | [`FACTS.json`](FACTS.json) | Measured-numbers ledger; each key carries its re-run command |
 | [`build/lanes.json`](build/lanes.json) | Single source of lane knowledge |
@@ -161,27 +160,27 @@ the interpreter in your own page: [`docs/embed-api.md`](docs/embed-api.md).
 group                           files        bytes
 site/                             228     332.8 MB
 release/                           13     115.7 MB
-build/                            460       3.3 MB
-test/                             165       1.1 MB
-history/                           72    1010.1 KB
-zreflect/                          34     773.2 KB
+build/                            412       2.5 MB
+history/                          120       1.8 MB
+test/                             169       1.1 MB
+zreflect/                          38       1.0 MB
 upstream-patches/                  20     435.1 KB
 bridge/                            20     303.5 KB
-(root)                             16     227.1 KB
+(root)                             16     231.6 KB
 vendor/                            21     123.5 KB
-reflect-local/                      3      95.2 KB
-docs/                              14      77.4 KB
-.githooks/                          6      57.8 KB
+reflect-local/                      3      99.1 KB
+docs/                              14      75.0 KB
+.githooks/                          6      56.2 KB
 .scratch/                          10      45.4 KB
-.github/                            6      27.6 KB
+questions/                         13      29.6 KB
+.github/                            6      27.5 KB
 dist/                               2      23.8 KB
-questions/                         13      20.3 KB
 upstream/                          18       4.1 KB
 cabi/                               4       3.4 KB
 embed/                              2       3.2 KB
-.zcode/                             1       1.6 KB
-wasi/                               2        844 B
-(total)                          1130     456.0 MB
+wasi/                               2        838 B
+.zcode/                             1        252 B
+(total)                          1138     456.3 MB
 ```
 
 Per-file listing: `git ls-files` — this block is a summary so the README stays readable.

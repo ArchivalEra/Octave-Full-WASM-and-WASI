@@ -6,7 +6,7 @@ GNU Octave 11.3.0 编译到 WebAssembly，整个解释器跑在浏览器里。�
 你的代码从不在服务器上执行。
 
 这份 README 写给**要构建、扩展或调试**本仓库的人。内容只有四项：这是什么、
-该选哪条线、每条线多快、权威事实在哪。逐批历史在 [`HISTORY.md`](HISTORY.md)，
+该选哪条线、每条线多快、权威事实在哪。逐批历史在 [`history/`](history/)，
 活状态在 [`STATE.md`](STATE.md)。
 
 三份语言版本同步维护；只更新一份的推送会被 pre-push 闸门拒绝。
@@ -19,11 +19,11 @@ GNU Octave 11.3.0 编译到 WebAssembly，整个解释器跑在浏览器里。�
 
 | 分支 | 目标 | 要求 | 自由软件 |
 |---|---|---|---|
-| **`wasm32-final`** | wasm32，单线程 | 无 —— **无 COI 环境下唯一能跑的线** | 是 |
-| **`master`** | wasm64 + 多线程 | COI 头 + 多线程 | 是 |
-| **`IllegalPerformance`** | wasm64 + 多线程 + Rust 内核 | COI 头 | 否 —— 打补丁脱离上游工具链支持 |
+| **`wasm32`**（`product` 模式） | wasm32，单线程 | 无 —— **无 COI 环境下唯一能跑的线** | 是 |
+| **`wasm64std`**（`w64-std` 模式） | wasm64 + 多线程 | COI 头 + 多线程 | 是 |
+| **`wasm64ip`**（`w64` 模式） | wasm64 + 多线程 + Rust 内核 | COI 头 | 否 —— 打补丁脱离上游工具链支持 |
 
-没有 `crossOriginIsolated` 时服务 `master`，页面会**静默**落到 wasm32 线：不报错，
+三产品统一落在单主干 `master`。没有 `crossOriginIsolated` 时，页面会**静默**落到 wasm32 线：不报错，
 只是换了一条线。站点只显示两个格：`base`（wasm32）与 `w64`（wasm64）；任何别的格名
 都是死档，闸门会拦。
 
@@ -33,7 +33,7 @@ GNU Octave 11.3.0 编译到 WebAssembly，整个解释器跑在浏览器里。�
 wasm 数字是交错 3 轮的中位。实测日期 2026-10-07。
 
 原始数据：[`docs/charts/perf-data.json`](docs/charts/perf-data.json)。
-叙述与日志：`HISTORY.md` §5.96、`w64-logs/bigcompare-final.log`。
+叙述与日志：`history/`（§5.96）、`w64-logs/bigcompare-final.log`。
 
 ![五方性能对比](docs/charts/perf-5way.svg)
 
@@ -97,7 +97,7 @@ Rust 排序内核有两道门：差分门按 22 个输入域逐位比对；变�
    Octave 看见的东西必须先写进 MEMFS。
 
 4. **事实系统**。每条关于构建的断言都是一个台账条目，自带复跑命令。
-   [`FACTS.json`](FACTS.json) 存数字，`STATE.md` 是纯机器渲染的活状态，`HISTORY.md` 是
+   [`FACTS.json`](FACTS.json) 存数字，`STATE.md` 是纯机器渲染的活状态，`history/` 是
    append-only 记录，`zreflect/` 与 `build/` 闸门核对文档、产物与台账是否一致。
 
 可替换部件是**带契约的插件**而非构建旗标：模式表旋钮 → 产物里的声明标签 → 产物探针 →
@@ -126,8 +126,7 @@ python3 build/serve-coi.py --dir /mnt/hdd/octave-wasm-build/site --port 8761
 |---|---|
 | [`STATE.md`](STATE.md) | 活状态 —— 现在什么是真的 |
 | [`maintaince.md`](maintaince.md) | 方向与地图 |
-| [`HISTORY.md`](HISTORY.md) | append-only 逐批记录 |
-| [`CONTEXT.md`](CONTEXT.md) | 术语表 —— 每个词一条权威定义 |
+| [`history/`](history/) | append-only 逐批记录与已结案工单 |
 | [`AGENTS.md`](AGENTS.md) | 在本仓工作者的操作契约 |
 | [`FACTS.json`](FACTS.json) | 实测数字台账；每个键自带复跑命令 |
 | [`build/lanes.json`](build/lanes.json) | 车道知识的唯一产地 |
@@ -147,27 +146,27 @@ python3 build/serve-coi.py --dir /mnt/hdd/octave-wasm-build/site --port 8761
 group                           files        bytes
 site/                             228     332.8 MB
 release/                           13     115.7 MB
-build/                            460       3.3 MB
-test/                             165       1.1 MB
-history/                           72    1010.1 KB
-zreflect/                          34     773.2 KB
+build/                            412       2.5 MB
+history/                          120       1.8 MB
+test/                             169       1.1 MB
+zreflect/                          38       1.0 MB
 upstream-patches/                  20     435.1 KB
 bridge/                            20     303.5 KB
-(root)                             16     227.1 KB
+(root)                             16     231.6 KB
 vendor/                            21     123.5 KB
-reflect-local/                      3      95.2 KB
-docs/                              14      77.4 KB
-.githooks/                          6      57.8 KB
+reflect-local/                      3      99.1 KB
+docs/                              14      75.0 KB
+.githooks/                          6      56.2 KB
 .scratch/                          10      45.4 KB
-.github/                            6      27.6 KB
+questions/                         13      29.6 KB
+.github/                            6      27.5 KB
 dist/                               2      23.8 KB
-questions/                         13      20.3 KB
 upstream/                          18       4.1 KB
 cabi/                               4       3.4 KB
 embed/                              2       3.2 KB
-.zcode/                             1       1.6 KB
-wasi/                               2        844 B
-(total)                          1130     456.0 MB
+wasi/                               2        838 B
+.zcode/                             1        252 B
+(total)                          1138     456.3 MB
 ```
 
 逐文件清单：`git ls-files` —— 本块是摘要，README 因此保持可读。

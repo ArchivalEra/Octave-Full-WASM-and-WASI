@@ -2,6 +2,7 @@
 """Zero-language message core (`M(code, **params)`) and machine-line protocol (`ROWS`)."""
 from __future__ import annotations
 
+import contextvars
 import json
 import os
 import re
@@ -14,15 +15,6 @@ import knobs  # noqa: E402
 
 BUILTIN_PACKS = "zreflect/lang"
 CJK_LO, CJK_HI = 0x4E00, 0x9FFF
-PROSE_MARKS = ("\u2605", "\u00b7", "\u2139", "\u26a0", "\ufe0f",
-               "\u2192", "\u2190", "\u2194", "\u2026", "\u00a7")
-PROSE_EXEMPT = (
-    "历史|退役|留档|曾经的|当年的|当时的|之前那份|此前|当时|收口前",
-    "|已翻案|更正|是错的|误读|推翻|曾写|已作废|不再成立",
-    'heading.startswith("## 附")',
-    "sha|hash|校验|指纹",
-    "for sep in (" + chr(0x3002),
-)
 _MAX_VALUE = 40
 
 LINE_BREAKS = ("\r\n", "\n", "\r", "\x0b", "\x0c",
@@ -133,17 +125,6 @@ def han(text):
     return any(CJK_LO <= ord(c) <= CJK_HI for c in (text or ""))
 
 
-def non_ascii_prose(text):
-    """Return `[(char, offset)]` for non-ASCII chars excluding protocol `PROSE_MARKS`."""
-    return [(c, i) for i, c in enumerate(text or "")
-            if ord(c) > 127 and c not in PROSE_MARKS]
-
-
-def prose_exempt(line):
-    """Return True if `line` contains a declared criterion-vocabulary exemption."""
-    return any(mark in line for mark in PROSE_EXEMPT)
-
-
 class MissingPack(Exception):
     """Raised when a requested language pack is missing, corrupt, or invalid."""
 
@@ -192,7 +173,7 @@ def _validate(table, lang):
             raise MissingPack("i18n.value_not_string", lang=lang, key=code) from exc
         hit = reject(value)
         if hit:
-            cur = _DEFAULT[0].table if _DEFAULT else None
+            cur = current().table
             raise MissingPack("i18n.value_masquerades_contract", _table=cur,
                               lang=lang, key=code, line=hit[0], value=value[:40])
 
@@ -205,7 +186,7 @@ def pack_dir():
         return os.path.join(tool_root, BUILTIN_PACKS)
     if os.path.isabs(val):
         return val
-    return os.path.join(knobs._repo_root(), val)
+    return os.path.join(knobs.repo_root(), val)
 
 
 def _load_json_dict(filepath, code, **params):
@@ -337,7 +318,13 @@ class Message(str):
 
 
 NULL = object()
-_DEFAULT = [Catalog.null()]
+_PROCESS_CAT = Catalog.null()
+_SCOPED_CAT: contextvars.ContextVar[Catalog | None] = contextvars.ContextVar("einfacht_catalog", default=None)
+
+
+def current():
+    """Return the active Catalog (thread/context-scoped `bind()` over process `activate()`)."""
+    return _SCOPED_CAT.get() or _PROCESS_CAT
 
 
 def _resolve_lang(lang):
@@ -351,20 +338,21 @@ def _resolve_lang(lang):
 class _Bound:
     def __init__(self, catalog):
         self.catalog = catalog
-        self.prev = None
+        self.token = None
 
     def __enter__(self):
-        self.prev = _DEFAULT[0]
-        _DEFAULT[0] = self.catalog
+        self.token = _SCOPED_CAT.set(self.catalog)
         return self.catalog
 
     def __exit__(self, *exc):
-        _DEFAULT[0] = self.prev
+        if self.token is not None:
+            _SCOPED_CAT.reset(self.token)
+            self.token = None
         return False
 
 
 def bind(catalog):
-    """Scoped context manager temporarily switching the active Catalog."""
+    """Scoped context manager temporarily switching the active Catalog (isolated per thread)."""
     if isinstance(catalog, Catalog):
         return _Bound(catalog)
     return _Bound(Catalog.load(_resolve_lang(catalog)))
@@ -372,14 +360,15 @@ def bind(catalog):
 
 def activate(lang=None, tables=None):
     """Activate process-wide Catalog from `lang` (or `REFLECT_LANG`)."""
+    global _PROCESS_CAT
     cat = Catalog.load(_resolve_lang(lang), tables)
-    _DEFAULT[0] = cat
+    _PROCESS_CAT = cat
     return cat.lang
 
 
 def M(code, **params):
     """Render `code` with `params` against the active Catalog."""
-    return _DEFAULT[0].msg(code, **params)
+    return current().msg(code, **params)
 
 
 def _raises(fn):

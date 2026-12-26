@@ -240,9 +240,9 @@ DEFUN_DLD (__web_gunzip__, args, nargout,
   std::string outdir = arg_string (args, 1);      // 目录语义，与 gunzip(file, dir) 契约一致
   std::string b = basename_of (file);
   if (b.size () > 3 && b.compare (b.size () - 3, 3, ".gz") == 0)
-    b = b.substr (0, b.size () - 3);
+    b.resize (b.size () - 3);
   else if (b.size () > 4 && b.compare (b.size () - 4, 4, ".tgz") == 0)
-    b = b.substr (0, b.size () - 4) + ".tar";
+    b.replace (b.size () - 4, 4, ".tar");
   std::string out = outdir.empty () ? join (dirname_of (file), b) : join (outdir, b);
   if (! gunzip_to (file, out))
     error ("__web_gunzip__: failed to extract '%s'", file.c_str ());
@@ -259,7 +259,7 @@ DEFUN_DLD (__web_bunzip2__, args, nargout,
   std::string outdir = arg_string (args, 1);
   std::string b = basename_of (file);
   if (b.size () > 4 && b.compare (b.size () - 4, 4, ".bz2") == 0)
-    b = b.substr (0, b.size () - 4);
+    b.resize (b.size () - 4);
   std::string out = outdir.empty () ? join (dirname_of (file), b) : join (outdir, b);
   if (! bunzip2_to (file, out))
     error ("__web_bunzip2__: failed to extract '%s'", file.c_str ());
@@ -429,12 +429,12 @@ void tar_header (std::vector<unsigned char>& out, const std::string& name,
           && slash <= 155)
         { prefix = nm.substr (0, slash); nm = nm.substr (slash + 1); }
       else
-        nm = nm.substr (0, 100);
+        nm.resize (100);
     }
   std::memcpy (h, nm.c_str (), nm.size ());
   std::snprintf ((char *) h + 100, 8, "%07lo", (unsigned long) (0644));
-  std::snprintf ((char *) h + 108, 8, "%07o", 0UL);
-  std::snprintf ((char *) h + 116, 8, "%07o", 0UL);
+  std::snprintf ((char *) h + 108, 8, "%07o", 0U);
+  std::snprintf ((char *) h + 116, 8, "%07o", 0U);
   std::snprintf ((char *) h + 124, 12, "%011lo", size);
   std::snprintf ((char *) h + 136, 12, "%011lo", 0UL);
   std::memset (h + 148, ' ', 8);          // 校验和先置空格

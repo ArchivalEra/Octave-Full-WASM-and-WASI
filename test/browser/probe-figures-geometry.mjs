@@ -12,18 +12,18 @@
 //      mapAsync 会报 external Instance 错——环境限制，如实跳过 B 格）。
 //
 // 用法：HARNESS=/mnt/hdd/octave-wasm-build/harness xvfb-run -a sh test/browser/run.sh \
-//        test/browser/probe-figures-geometry.mjs <部署了 wgsl-demo.html 的站点>
+//        test/browser/probe-figures-geometry.mjs <部署了 embed-wgsl.html 的站点>
 //
 // ★ 2026-10-10 修（PROBES=1 实测的"探针腐烂"）：sweep 按契约给**站点根 URL**，而本站点
-//   不部署 `wgsl-demo.html` ⇒ 页面即站点首页、`__wgslDone` 永不为 true，探针在 180s 等待后
+//   不部署 `embed-wgsl.html` ⇒ 页面即站点首页、`__wgslDone` 永不为 true，探针在 180s 等待后
 //   拿空数据报 2 红（每轮全量都假红，而清单声明的输入又没被消费）。修法 = **两处**：
-//   ① URL 归一化：`…/` ⇒ `…/wgsl-demo.html`（根 URL 就当"这套页在该站点根下"）；
+//   ① URL 归一化：`…/` ⇒ `…/embed-wgsl.html`（根 URL 就当"这套页在该站点根下"）；
 //   ② **页面缺席时如实报 N/A**（与 probe-e2-threads 同款：既不算通过也不算失败）——
 //      判据 = 取回的 panel 是站点首页而不是探针页。避免"环境缺件 = 假红"。
 import { chromium } from 'playwright-core';
 
-let URL = process.argv[2] || 'http://127.0.0.1:8865/wgsl-demo.html';
-if (/^https?:\/\/[^/]+\/?$/.test(URL)) URL = URL.replace(/\/?$/, '/') + 'wgsl-demo.html';
+let URL = process.argv[2] || 'http://127.0.0.1:8865/embed-wgsl.html';
+if (/^https?:\/\/[^/]+\/?$/.test(URL)) URL = URL.replace(/\/?$/, '/') + 'embed-wgsl.html';
 let pass = 0, fail = 0;
 const check = (ok, name, detail = '') => {
   console.log(`${ok ? 'PASS' : 'fail'} | ${name}${detail ? ' :: ' + detail : ''}`);
@@ -55,7 +55,7 @@ for (let w = 0; w < 25; w++) {
 }
 if (!onProbePage) {
   console.log(`N/A  | 这个站点没有探针页 ${URL}（页面里没有 __wgslDone 标记）`);
-  console.log('      本探针只对**部署了 wgsl-demo.html 的站点**有意义（工单 50 的实验页，');
+  console.log('      本探针只对**部署了 embed-wgsl.html 的站点**有意义（工单 50 的实验页，');
   console.log('      随 embed 资产上站；8761/8768 目前不部署它）⇒ 不适用：不是通过也不是失败。');
   console.log('=== 0 PASS / 0 FAIL ===');
   await browser.close();

@@ -221,7 +221,7 @@
     "kind": "path",
     "env": "EMBED_SITE_FILE",
     "value": "/mnt/hdd/octave-wasm-build/site/embed-demo.html",
-    "why": "几何通道+WebGPU 参考渲染（工单 50）。需站点部署 embed 资产（wgsl-demo.html 等）；未上站站点按清单跳过。"
+    "why": "几何通道+WebGPU 参考渲染（工单 50）。需站点部署 embed 资产（embed-wgsl.html 等）；未上站站点按清单跳过。"
    }
   ],
   "accept-install-verdict": [

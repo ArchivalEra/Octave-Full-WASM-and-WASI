@@ -27,6 +27,7 @@ cat >"$LIST" <<'EOF'
 .githooks/check-wants.py --selftest
 .githooks/check-consistency.py --selftest
 .githooks/check-readiness-pattern.py --selftest
+.githooks/update-readme.py --selftest
 build/check-site-parity.sh --selftest
 build/check_m.py --selftest
 build/serve-coi.py --selftest

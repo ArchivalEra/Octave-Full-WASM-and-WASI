@@ -1,10 +1,9 @@
 # Issue tracker: Local Markdown
 
-Issues and specs for this repo live as markdown files in `.scratch/`.
+Issues and specs for this repo live as markdown files in `questions/` (resolved tickets move to `history/questions/`).
 
-> **本仓的特殊之处**：`.scratch/` 在别的项目里是"临时草稿"，在**本仓是承重目录** ——
-> 悬案的归宿就在这里，它是活状态的一部分，不是草稿。因此它进了白名单
-> （`!.scratch/open-questions/issues/*`），其余 `.scratch/` 分支仍然被拒绝。
+> **本仓的特殊之处**：`questions/` 是**承重台账**，受 `zreflect/check_questions.py` 与 Trust v2 保护；
+> 未结案工单存放在 `questions/NN-<slug>.md`（旧 `.scratch/open-questions/issues/` 已迁移）。
 
 ## Conventions
 

@@ -31,6 +31,8 @@ import os
 import sys
 
 OCTAVE_M = "/usr/src/octave/m"
+META_JSON = "meta.json"
+MANIFEST_JSON = "manifest.json"
 
 
 # ⚠️ 2026-09-23 起**不再往包里写 `run` 字段**（胶水层审计候选 6）。
@@ -146,7 +148,7 @@ def sha256(path):
 
 def gen_manifest(site):
     assets_dir = os.path.join(site, "assets")
-    meta_path = os.path.join(assets_dir, "meta.json")
+    meta_path = os.path.join(assets_dir, META_JSON)
     meta = {}
     if os.path.isfile(meta_path):
         with open(meta_path, encoding="utf-8") as fh:
@@ -244,7 +246,7 @@ def gen_manifest(site):
             e["deps"] = deps
 
     manifest = {"version": 1, "assets": entries}
-    out = os.path.join(assets_dir, "manifest.json")
+    out = os.path.join(assets_dir, MANIFEST_JSON)
     with open(out, "w", encoding="utf-8") as fh:
         json.dump(manifest, fh, ensure_ascii=False, indent=2)
         fh.write("\n")
@@ -269,7 +271,7 @@ def sync_js(site, names):
     用法：sync-js <站点目录> [资产名…]      # 不给名字 = 同步全部 js 与 .oct
     """
     assets_dir = os.path.join(site, "assets")
-    mp = os.path.join(assets_dir, "manifest.json")
+    mp = os.path.join(assets_dir, MANIFEST_JSON)
     with open(mp, encoding="utf-8") as fh:
         manifest = json.load(fh)
     entries = manifest.get("assets")
@@ -277,10 +279,10 @@ def sync_js(site, names):
         # 零值守卫（F1 第三类："空输入必须报"）：**缺 assets 键**不是"同步成功"，
         # 是"清单根本不是清单"。空数组则合法（首次装配时本来就还没有条目）。
         raise ValueError("manifest 缺 assets 数组（%s）—— 形状不对不是通过"
-                         % os.path.join(assets_dir, "manifest.json"))
+                         % os.path.join(assets_dir, MANIFEST_JSON))
     by_name = {e.get("name"): e for e in entries}
 
-    meta_path = os.path.join(assets_dir, "meta.json")
+    meta_path = os.path.join(assets_dir, META_JSON)
     meta = {}
     if os.path.isfile(meta_path):
         with open(meta_path, encoding="utf-8") as fh:
@@ -399,13 +401,13 @@ def selftest():
         for fn, body in on_disk.items():
             with open(os.path.join(site, "assets", "m", fn), "w") as fh:
                 fh.write(body)
-        with open(os.path.join(site, "assets", "manifest.json"), "w") as fh:
+        with open(os.path.join(site, "assets", MANIFEST_JSON), "w") as fh:
             json.dump({"version": 1, "assets": manifest}, fh)
-        with open(os.path.join(site, "assets", "meta.json"), "w") as fh:
+        with open(os.path.join(site, "assets", META_JSON), "w") as fh:
             json.dump(meta, fh)
 
     def read(site):
-        with open(os.path.join(site, "assets", "manifest.json")) as fh:
+        with open(os.path.join(site, "assets", MANIFEST_JSON)) as fh:
             return {e["name"]: e for e in json.load(fh)["assets"]}
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -429,7 +431,7 @@ def selftest():
         sync_js(s3, [])
         first = read(s3)["webgraphics"]
         # 再写一份带 deps 的 meta，字节不变，重跑
-        with open(os.path.join(s3, "assets", "meta.json"), "w") as fh:
+        with open(os.path.join(s3, "assets", META_JSON), "w") as fh:
             json.dump({"webgraphics": {"kind": "js", "deps": ["__init_web__"]}}, fh)
         sync_js(s3, [])
         second = read(s3)["webgraphics"]
@@ -444,7 +446,7 @@ def selftest():
     # 空输入的零值守卫（⑤）：manifest 缺 assets 键不算通过
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "assets"))
-        with open(os.path.join(tmp, "assets", "manifest.json"), "w") as fh:
+        with open(os.path.join(tmp, "assets", MANIFEST_JSON), "w") as fh:
             json.dump({}, fh)
         try:
             sync_js(tmp, [])

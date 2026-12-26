@@ -80,8 +80,9 @@ def apply(root, revert=False):
 def selftest():
     import tempfile
     bad = n = 0
+    _DRIVER_OTHERS = "driver/others"
     d = tempfile.mkdtemp()
-    os.makedirs(os.path.join(d, "driver/others"))
+    os.makedirs(os.path.join(d, _DRIVER_OTHERS))
     n += 1
     # ① 正常：源码片段在 ⇒ 能打，且打完有标记
     open(target(d), "w", encoding="utf-8").write(OLD_PARK + "\n" + OLD_TO + "\n")
@@ -97,7 +98,7 @@ def selftest():
     bad += 0 if ok2 else 1
     n += 1
     # ③ 该报的必须报：片段不在（源码变了）⇒ 必须 FATAL
-    d2 = tempfile.mkdtemp(); os.makedirs(os.path.join(d2, "driver/others"))
+    d2 = tempfile.mkdtemp(); os.makedirs(os.path.join(d2, _DRIVER_OTHERS))
     open(target(d2), "w", encoding="utf-8").write("/* 完全不同的源码 */\n")
     r3 = apply(d2)
     ok3 = r3.startswith("FATAL")
@@ -105,12 +106,12 @@ def selftest():
     bad += 0 if ok3 else 1
     n += 1
     # ③b --check 的**退出码契约**：已打=0、可打=1、不可打=3
-    d3 = tempfile.mkdtemp(); os.makedirs(os.path.join(d3, "driver/others"))
+    d3 = tempfile.mkdtemp(); os.makedirs(os.path.join(d3, _DRIVER_OTHERS))
     open(target(d3), "w", encoding="utf-8").write(OLD_PARK + "\n" + OLD_TO + "\n")
     rc_ok = subprocess.call([sys.executable, __file__, "--check", d3]) == 1
     apply(d3)
     rc_patched = subprocess.call([sys.executable, __file__, "--check", d3]) == 0
-    d4 = tempfile.mkdtemp(); os.makedirs(os.path.join(d4, "driver/others"))
+    d4 = tempfile.mkdtemp(); os.makedirs(os.path.join(d4, _DRIVER_OTHERS))
     open(target(d4), "w", encoding="utf-8").write("/* 别的东西 */\n")
     rc_bad = subprocess.call([sys.executable, __file__, "--check", d4]) == 3
     ok5 = rc_ok and rc_patched and rc_bad

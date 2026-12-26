@@ -220,14 +220,12 @@
             // ★ SHA 自证（2026-09-25）：把**本页实际实例化的 wasm 字节**算成 sha256 暴露出来。
             //   测试/收尾用它对照"磁盘文件"与"刚构建的产物"——防"改完程序跑旧产物"
             //   （promote 覆盖事故与 harness 旧副本都是这一类，HISTORY §5.50）。
-            try {
-              if (global.crypto && global.crypto.subtle) {
-                global.crypto.subtle.digest('SHA-256', b).then(function (d) {
-                  global.__octaveWasmSha = Array.prototype.map.call(new Uint8Array(d),
-                    function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
-                }).catch(function () {});
-              }
-            } catch (e) { /* 老浏览器没有 subtle：自证缺席，其余功能不受影响 */ }
+            if (global.crypto && global.crypto.subtle && global.crypto.subtle.digest) {
+              global.crypto.subtle.digest('SHA-256', b).then(function (d) {
+                global.__octaveWasmSha = Array.prototype.map.call(new Uint8Array(d),
+                  function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+              }).catch(function () { /* SHA 自证不可用时静默跳过，不影响实例化 */ });
+            }
             return WebAssembly.instantiate(b, info);
           })
           .then(function (out) {

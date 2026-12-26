@@ -1,7 +1,15 @@
+```json
+{
+  "status": "ready-for-agent",
+  "settling": {
+    "kind": "none",
+    "first_deliverable": "产出一份脱离浏览器 DOM 与 Emscripten JS 胶水的单线程 wasm32 WASI .wasm / 纯 C-ABI 静态库产物，并通过纯 C 宿主最小嵌入自证（init/eval/eval_json/on_stdout/interrupt/VFS/几何导出）"
+  }
+}
+```
+
 # 80 · WASI / 纯 C-ABI 无头计算引擎产物（剥离浏览器 DOM 与 Emscripten JS 胶水）
 
-**Status:** ready-for-agent
-**Settling:** 不存在 —— 本工单第一交付物：产出一份脱离浏览器 DOM 与 Emscripten JS 胶水的单线程 `wasm32` WASI `.wasm` / 纯 C-ABI 静态库产物，并通过纯 C 宿主最小嵌入自证（`init`/`eval`/`eval_json`/`on_stdout`/`interrupt`/VFS/几何导出）
 
 ## 4 条硬要求
 

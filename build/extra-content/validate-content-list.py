@@ -42,6 +42,10 @@ def _load_schema(path=SCHEMA_PATH):
         return json.load(fh)
 
 
+_SCHEMA_DEFS = "$defs"
+_HEX64_RE = re.compile(r"[0-9a-f]{64}")
+
+
 def _enum(schema, *path):
     """从 schema 里取一个 enum（形如 _enum(s,'$defs','entry','properties','form','enum')）。"""
     cur = schema
@@ -53,11 +57,11 @@ def _enum(schema, *path):
 def check_table(doc, producer=None, site=False, max_schema=None, schema=None):
     """纯函数：表 → 问题清单（[] = 合规）。**注入 schema**，自证直接喂夹具。"""
     schema = schema if schema is not None else _load_schema()
-    form_enum = _enum(schema, "$defs", "entry", "properties", "form", "enum")
-    content_enum = _enum(schema, "$defs", "entry", "properties", "content", "items", "enum")
-    consumer_enum = _enum(schema, "$defs", "entry", "properties", "consumer", "items", "enum")
-    arch_enum = _enum(schema, "$defs", "entry", "properties", "arch", "enum")
-    entry_keys = set(schema["$defs"]["entry"]["properties"].keys())
+    form_enum = _enum(schema, _SCHEMA_DEFS, "entry", "properties", "form", "enum")
+    content_enum = _enum(schema, _SCHEMA_DEFS, "entry", "properties", "content", "items", "enum")
+    consumer_enum = _enum(schema, _SCHEMA_DEFS, "entry", "properties", "consumer", "items", "enum")
+    arch_enum = _enum(schema, _SCHEMA_DEFS, "entry", "properties", "arch", "enum")
+    entry_keys = set(schema[_SCHEMA_DEFS]["entry"]["properties"].keys())
 
     probs = []
     if not isinstance(doc, dict):
@@ -105,7 +109,7 @@ def check_table(doc, producer=None, site=False, max_schema=None, schema=None):
             if k not in e or e[k] in ("", None):
                 probs.append("%s 缺必填字段 %r" % (tag, k))
         sh = e.get("sha256")
-        if isinstance(sh, str) and not re.fullmatch(r"[0-9a-f]{64}", sh):
+        if isinstance(sh, str) and not _HEX64_RE.fullmatch(sh):
             probs.append("%s sha256 不是 64 位小写 hex（得到 %r）" % (tag, sh[:16] + "…"))
         # 词表
         if "form" in e and e["form"] not in form_enum:
@@ -230,7 +234,7 @@ def check_table(doc, producer=None, site=False, max_schema=None, schema=None):
                                     probs.append("%s artifacts[%d] 的 files 项缺 name" % (tag, ai))
                                     break
                                 sh = f.get("sha256")
-                                if not (isinstance(sh, str) and re.fullmatch(r"[0-9a-f]{64}", sh)):
+                                if not (isinstance(sh, str) and _HEX64_RE.fullmatch(sh)):
                                     probs.append("%s artifacts[%d] 的文件 %r sha256 不是 64 位小写 hex"
                                                  % (tag, ai, f.get("name")))
                                     break
@@ -277,7 +281,7 @@ def check_table(doc, producer=None, site=False, max_schema=None, schema=None):
                                      % (tag, fn, b))
                         break
                     sh = fv.get("sha256")
-                    if not (isinstance(sh, str) and re.fullmatch(r"[0-9a-f]{64}", sh)):
+                    if not (isinstance(sh, str) and _HEX64_RE.fullmatch(sh)):
                         probs.append("%s files[%s].sha256 不是 64 位小写 hex" % (tag, fn))
                         break
         # ★ kind:'engine'（mail/047，2026-10-20）：arch = lane 值（索引键不是版本轴，

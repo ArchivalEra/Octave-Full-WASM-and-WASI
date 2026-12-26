@@ -337,19 +337,20 @@ def main():
         files[f] = {"sha256": sha256_file(p), "bytes": os.path.getsize(p)}
         log("%s %s (%d B)" % (f, files[f]["sha256"][:16], files[f]["bytes"]))
 
+    wasm_path = os.path.join(OUT, "octave.wasm")
     js = read_bytes(os.path.join(OUT, "octave.js"))
-    wasm = read_bytes(os.path.join(OUT, "octave.wasm"))
+    wasm = read_bytes(wasm_path)
 
     # ── 量测：能力面（每一项都是"从产物里读出来"，不是"命令行上传过"）──
     font_names = sorted({m.decode() for m in
                          re.findall(rb"Free(?:Sans|Mono)[A-Za-z]*\.otf", js)})
-    v128, v128_note = count_v128(os.path.join(OUT, "octave.wasm"))
+    v128, v128_note = count_v128(wasm_path)
     if v128_note:
         notes.append("simd.v128: " + v128_note)
 
     # ★ 工单 59：分配器（从导出段量 —— 探针 mi_version 只在真链 mimalloc 时存在；
     #   读不出 ⇒ None，判定方对 None 判拒，不许猜）。
-    exp_names = wasm_export_names(os.path.join(OUT, "octave.wasm"))
+    exp_names = wasm_export_names(wasm_path)
     if exp_names is None:
         malloc_val = None
         notes.append("malloc: 导出段读不出 ⇒ 无法核验分配器（判定方会判拒）")
@@ -364,7 +365,7 @@ def main():
 
     measured = {
         # ⚠️ **量出来的**，不是读环境变量猜的（曾经的 bug：手跑时清单写死 main_module=1）
-        "exported_functions": count_wasm_exports(os.path.join(OUT, "octave.wasm")),
+        "exported_functions": count_wasm_exports(wasm_path),
         "malloc": malloc_val,
         "rust_sort": rust_sort_val,
         "simd": {"v128": v128, "impl": "llvm-objdump|unavailable" if v128 is None else "llvm-objdump"},
@@ -380,9 +381,9 @@ def main():
         #   `grep -c PThread`（数行数，混淆后失真）—— 两个假判据都实测踩过，见函数注释。
         "threads": {"pthread_glue": count_bytes(js, b"PThread"),
                     "worker_glue": count_bytes(js, b"new Worker"),
-                    "shared_memory": any(mem_shared_flags(os.path.join(OUT, "octave.wasm")) or [])},
+                    "shared_memory": any(mem_shared_flags(wasm_path) or [])},
         "fonts": font_names,
-        "wasm64": any(mem_wasm64_flags(os.path.join(OUT, "octave.wasm")) or []),
+        "wasm64": any(mem_wasm64_flags(wasm_path) or []),
         "preload_atftp_misplaced": b'filename:"/ftp@' in js,
         "files": files,
     }

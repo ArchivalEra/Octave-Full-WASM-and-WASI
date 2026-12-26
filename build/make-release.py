@@ -27,7 +27,7 @@
 
     python3 build/make-release.py --out <目录> [--tag <tag>]     # 生成 manifest + 分片
     python3 build/make-release.py --selftest                     # 三类用例
-    python3 build/113/check-release-v4.py <out>/manifest.json --base <out>   # 用契约方校验器
+    python3 ../Static-Contract/site/dist/tools/check-release-v4.py <out>/manifest.json --base <out>   # 用契约方校验器
 
 退出码：0 = 生成且自检通过；1 = 有判据不成立；2 = 输入缺失（fail-closed）。
 """
@@ -43,6 +43,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRODUCTS_DIR = os.path.join(REPO, "release", "products")
 # 071（2026-11-10）：车道身份声明的唯一产地（引擎契约面）。不作第二份声明。
 LANES_PATH = os.path.join(REPO, "build", "lanes.json")
+BUILD_CARD = "octave.build.json"
 CHUNK = 5 * 1024 * 1024
 MAX_CHUNK_HARD = 2 ** 25
 NAME_RE = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9._-]*$")
@@ -126,7 +127,7 @@ def lane_identity(problems):
         if not os.path.isdir(pdir):
             problems.append("⑥ lane %r 的 product %r 不在 release/products/" % (name, pid))
             continue
-        card_path = os.path.join(pdir, "octave.build.json")
+        card_path = os.path.join(pdir, BUILD_CARD)
         try:
             card = json.load(open(card_path, encoding="utf-8"))
         except (OSError, ValueError) as e:
@@ -155,7 +156,7 @@ def build(out, tag, problems):
 
     for pid, arch, desc in PRODUCTS:
         pdir = os.path.join(PRODUCTS_DIR, pid)
-        card_path = os.path.join(pdir, "octave.build.json")
+        card_path = os.path.join(pdir, BUILD_CARD)
         if not os.path.isdir(pdir):
             problems.append("① 缺产物目录 %s" % pdir)
             continue
@@ -282,7 +283,12 @@ try:
     _zstd_compress_fn = lambda b: _zstd.ZstdCompressor(level=19).compress(b)
 
 except Exception:                                        # noqa: BLE001
-    _zstd_compress_fn = None
+    try:
+        from compression import zstd as _stdlib_zstd  # Python 3.14+ stdlib (PEP 784)
+
+        _zstd_compress_fn = lambda b: _stdlib_zstd.compress(b, level=19)
+    except Exception:                                    # noqa: BLE001
+        _zstd_compress_fn = None
 
 # br（brotli q11）：收件 065（extra-content，2026-10-30 用户拍板的 release 协议）——
 #   大件 sidecar br q11 比边缘动态 br 省 27.7 个百分点（74.5MB wasm：gzip -9 20.9MB /
@@ -402,7 +408,7 @@ def selftest():
         # ⑤b 反向：产物目录在、但身份证 verdict≠ok ⇒ 必须报（只有 ok 可发）
         pd = os.path.join(empty, "wasm32")
         os.makedirs(pd, exist_ok=True)
-        open(os.path.join(pd, "octave.build.json"), "w").write('{"verdict":"rejected"}')
+        open(os.path.join(pd, BUILD_CARD), "w").write('{"verdict":"rejected"}')
         PRODUCTS_DIR = empty
         try:
             probs2 = []
@@ -428,7 +434,7 @@ def selftest():
             card = {"verdict": "ok", "build": {"mode": mode},
                     "measured": {"files": {fn: {"sha256": sha256(b"mini-" + fn.encode()),
                                                "bytes": 7 + len(fn)} for fn in FILES}}}
-            open(os.path.join(p, "octave.build.json"), "w", encoding="utf-8").write(
+            open(os.path.join(p, BUILD_CARD), "w", encoding="utf-8").write(
                 json.dumps(card))
             for fn in FILES:
                 open(os.path.join(p, fn), "wb").write(b"mini-" + fn.encode())
@@ -475,7 +481,7 @@ def main(argv):
           % (man["schema"], len(man["products"]), len(man["entries"])))
     print("   输出目录：%s" % os.path.abspath(a.out))
     print("   下一步（判据，不是可选项）：")
-    print("     python3 build/113/check-release-v4.py %s/manifest.json --base %s"
+    print("     python3 ../Static-Contract/site/dist/tools/check-release-v4.py %s/manifest.json --base %s"
           % (os.path.abspath(a.out), os.path.abspath(a.out)))
     return 0
 

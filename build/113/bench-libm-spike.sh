@@ -11,7 +11,7 @@
 # 用法：sh build/113/bench-libm-spike.sh [reps]     # 容器内构建 + 运行，宿主编排
 set -euo pipefail
 REPO=${REPO:-/mnt/hdd/zcode-projects/Octave-Full-Wasm}
-FIX="$REPO/test/fixtures/libm-spike"
+FIX="$REPO/test/fixtures/archive/libm-spike"
 CTR=${CTR:-o113}
 WORK=/src/libwork/libm-fast
 REPS=${1:-8}

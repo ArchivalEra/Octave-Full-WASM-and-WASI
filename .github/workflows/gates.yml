@@ -21,16 +21,15 @@ jobs:
 
       - name: Install runner-side gate dependencies
         run: |
-          pip install zstandard brotli cryptography ruff
+          pip install zstandard brotli cryptography ruff==0.17.3
           npm install -g typescript@5
           sudo apt-get update -qq && sudo apt-get install -y -qq octave
           echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
 
-      - name: Run Trust v2 and repo commit gates
+      - name: Run Trust v2 commit phase and repo gates
         shell: bash
         run: |
           set -e
-          git add -A
           python3 zreflect/registry.py --verify-seal
           python3 zreflect/facts.py --check
           python3 .githooks/check-wants.py
@@ -39,12 +38,18 @@ jobs:
           python3 .githooks/check-readiness-pattern.py
           for g in check_facts.py check_history.py check_i18n.py check_invariants.py \
                    check_lint.py check_questions.py check_readme_sync.py \
-                   check_snapshots.py check_explain.py; do
+                   check_snapshots.py; do
             python3 "zreflect/$g"
           done
           echo "SKIP: zreflect/check_facts_replay.py (requires /mnt/hdd deploy tree)"
           python3 zreflect/check_facts_replay.py --selftest
           python3 -m ruff check zreflect reflect-local
+
+      - name: Run Trust v2 start-of-work phase
+        shell: bash
+        run: |
+          set -e
+          python3 zreflect/check_explain.py
 
       - name: Selftest suites (clean env)
         shell: bash

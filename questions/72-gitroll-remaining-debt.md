@@ -1,7 +1,24 @@
+```json
+{
+  "status": "ready-for-agent",
+  "settling": {
+    "kind": "command",
+    "steps": [
+      {
+        "argv": [
+          "node",
+          "build/113/var-audit.mjs"
+        ]
+      }
+    ],
+    "on_zero": "zero var in authored JS/TS; readability debt stays tracked",
+    "on_nonzero": "defect"
+  }
+}
+```
+
 # 72 · GitRoll 剩余技术债（issue #7 的未完成部分）
 
-**Status:** ready-for-agent
-**Settling:** `node build/113/var-audit.mjs` —— rc=0 ⇒ zero var in authored JS/TS; readability debt stays tracked; rc≠0 ⇒ defect
 
 **Historical settling note:** `node build/113/var-audit.mjs`
 rc=0 ⇒ 本仓自写 JS/TS 里**零 `var`**（第三方/生成物按产地排除，排除清单必须能说出"谁产出它"）

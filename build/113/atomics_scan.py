@@ -146,7 +146,8 @@ def _cases():
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run(["ar", "rcs", a_bad, bad], check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    subprocess.run(["ar", "rcs", os.path.join(d, "empty.a"), ], check=True,
+    empty_a = os.path.join(d, "empty.a")
+    subprocess.run(["ar", "rcs", empty_a, ], check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     # 大对象：标记放在 1.5MB 之后（复现"只读前 1MB"的假红）
     big = _mk(d, "big.o", b"\0" * (1536 * 1024) + b"...atomics...")
@@ -159,9 +160,9 @@ def _cases():
         ("全好的归档 ⇒ 缺 0", lambda: scan(a_good)["bad"] == 0),
         ("**非 wasm 文件 ⇒ 不算数**（否则空文件会假红）", lambda: scan(junk)["members"] == 0),
         ("空归档 ⇒ 成员 0（scan 的原始读数）",
-         lambda: scan(os.path.join(d, "empty.a"))["members"] == 0),
+         lambda: scan(empty_a)["members"] == 0),
         ("★ **空归档必须被判为问题**（零值守卫：`main` 返回非 0，不许静默通过）",
-         lambda: main([os.path.join(d, "empty.a")]) == 1),
+         lambda: main([empty_a]) == 1),
         ("★ 指定的文件不存在也算问题（`main` 返回非 0）", lambda: main(["/nope/x.a"]) == 1),
         ("不存在的文件 ⇒ 明确报 missing", lambda: scan("/nope/x.a").get("missing") is True),
     ]

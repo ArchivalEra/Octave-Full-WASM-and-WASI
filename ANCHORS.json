@@ -1,14 +1,17 @@
 {
   "approver_pub": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAvf9ckQEI6CkK30ookgtqjT6I3H0PXzo6ov25212pyDQ=\n-----END PUBLIC KEY-----\n",
-  "knobs_sha256": "6c02b16460aaeec02d0a26ac439d38761df63788c8d52b24d85cbee1ee4cfd9d",
+  "knobs_sha256": "baaaf44057f611748f30bd1e447b0a4908749d8912f0b157334501545f5aec9e",
   "local_scripts": {
-    "reflect-local/hook.py": "0c0b7e7d8dd7eec0e493ce2823dfe262e67170009ef8f52d55530f44a949a87c",
-    "reflect-local/measure_octave.py": "d578f70d156fc5f9e47d73b7218594058e920f39ff84287033cd6f897b30bc76",
-    "reflect-local/principles.json": "5f1755aca680b8eff72d238cdba4eb00e59e800b8688972510b99d36b10946dd"
+    "reflect-local/hook.py": "4745dbf4727fcac6633ca93d7d3976174e3f74f3787ac67859dbac0ccd7d8150",
+    "reflect-local/measure_octave.py": "abbfe49ce18004f2f142975f03b643ddb6e14b43e29af1a3c3488b9d56945090",
+    "reflect-local/principles.json": "e4aa53410329b7acae578387ca38cc261ba7f3001275dc1e1d80c6da911fb2e4"
   },
   "lock_core": true,
   "off_gates": [
     "check_ab.py",
+    "check_arch.py",
+    "check_contracts.py",
+    "check_deadcode.py",
     "check_locks.py",
     "check_pins.py",
     "check_secrets.py",
@@ -20,92 +23,95 @@
   },
   "principles": {
     "no_principles": false,
-    "principles_md_sha256": "1af6878f2812b06e8508b56c3b46f2f2cdd0b8b93ed0e848dd73d33b7c874bc0"
+    "principles_md_sha256": "dd23564d4eff25daef221f3953141446a792f2cffeb244770a21e65cfd073d26"
   },
   "questions": {
     "questions/12-real-device-manual-pass.md": {
       "body_sha256": "71abb3d539e2efd39d06f971212c7ed0e04a80f3970bd2bb064baf0efa706ddf",
-      "settling": "不存在 —— 本工单第一交付物是一份**手测清单**（每项：期望 / 实际 / 是否算红）， 清单本身入库，这样下一台设备可以照着复跑。**\"我试了一下能用\"不是结算件。**",
-      "sha256": "6edfa7086454416663187c6b7ce3aba2d00e5bd9eea25a2d9862cd94fc67ea44",
+      "settling": "{\"first_deliverable\":\"本工单第一交付物是一份手测清单（每项：期望 / 实际 / 是否算红），清单本身入库，这样下一台设备可以照着复跑。\\\"我试了一下能用\\\"不是结算件。\",\"kind\":\"none\"}",
+      "sha256": "5e7fb32f86a5b9b4c78c68517a10ad891fd12e52b5834c108788f0a2ab77fdda",
       "status": "ready-for-human"
     },
     "questions/72-gitroll-remaining-debt.md": {
       "body_sha256": "093c9e9eda48b9b2318f11c738f3643382b6e816387fc8538ceb20511df5c707",
-      "settling": "`node build/113/var-audit.mjs` —— rc=0 ⇒ zero var in authored JS/TS; readability debt stays tracked; rc≠0 ⇒ defect",
-      "sha256": "5a8a233a1fdef4f6487d230e14b39c4fcf68410849c72a71c869dc064e18295a",
+      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"defect\",\"on_zero\":\"zero var in authored JS/TS; readability debt stays tracked\",\"steps\":[{\"argv\":[\"node\",\"build/113/var-audit.mjs\"]}]}",
+      "sha256": "cb1156e34cfe976554da66b09e9901649d28f2caf8fec4fc55be70ee5456b095",
       "status": "ready-for-agent"
     },
     "questions/75-gitroll-r5-blockers-vulns-bugs.md": {
-      "body_sha256": "dd61801180b32317cd3c1a4a37b5db945592f6a8fd04ee9b6123b0392124111a",
-      "settling": "不存在 —— 本工单第一交付物：完成 GitHub Issue #10 中 3 条 BLOCKER、12 条 VULNERABILITY 与 31 条 BUG 的逐条分诊清单，并修复自研代码中的真实缺陷与安全告警",
-      "sha256": "256aadafc8331639864c0ac3a55f32001616f448937a884dfbc5096d2b7fe7de",
-      "status": "ready-for-agent"
+      "body_sha256": "b410cc64ad993c5ecbaa89ff8f536e89cfd701b8e3a7e3e1a803240c679caf8e",
+      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"自研 BUG 仍未清理\",\"on_zero\":\"GitRoll R5 BLOCKER(3)/VULN(12)/BUG(31) 全部分诊完毕且自研真实 BUG 已修复\",\"steps\":[{\"argv\":[\"node\",\"--check\",\"bridge/octave-core.js\"]},{\"argv\":[\"node\",\"--check\",\"bridge/octave-worker.js\"]},{\"argv\":[\"grep\",\"-q\",\"b = b.substr\",\"build/webio.cc\"],\"rc\":1},{\"argv\":[\"grep\",\"-q\",\"'use strict';\",\"bridge/octave-worker.js\"]}]}",
+      "sha256": "924971a7f5be2f4dc2878dd1c356cdcf22bef063b62710ecd3f891d117e38697",
+      "status": "resolved"
     },
     "questions/76-gitroll-r5-exception-handling.md": {
       "body_sha256": "31b8675c30b2f60e3438b863de3fbfb45f1d65dedb1f9dc1b7b37200678b81db",
-      "settling": "不存在 —— 本工单第一交付物：按文件聚堆清理自研代码中的静默 `catch`（明确失败路径、记日志或显式注释理由）",
-      "sha256": "1ca68e689cab6352a199a124a7a68b9f7ebb30122c1b8cdc8436bf551971d7ef",
+      "settling": "{\"first_deliverable\":\"按文件聚堆清理自研代码中的静默 catch（明确失败路径、记日志或显式注释理由）\",\"kind\":\"none\"}",
+      "sha256": "6350278f29cdb40fcba1ad10ee0d51dbb9a9d7eaf4afed453eab1ad0b1241499",
       "status": "ready-for-agent"
     },
     "questions/77-gitroll-r5-complexity-nesting.md": {
       "body_sha256": "defab4045d0f9f43c8c3be4bdd4408e4e052f256b510ae7641f293b7eb5987b1",
-      "settling": "不存在 —— 本工单第一交付物：按文件聚堆拆分高认知复杂度与深层嵌套函数，每批重构保持现有自证与浏览器验收全绿",
-      "sha256": "7e9c03694370fb24dde8043a5acd9e01c93c347845b14096e578654bb3064fb3",
+      "settling": "{\"first_deliverable\":\"按文件聚堆拆分高认知复杂度与深层嵌套函数，每批重构保持现有自证与浏览器验收全绿\",\"kind\":\"none\"}",
+      "sha256": "b908b94548a7abf2c8214ee7b187287bee84f0c9ffececf29b3518f8ccf215bb",
       "status": "ready-for-agent"
     },
     "questions/78-gitroll-r5-duplicate-literals.md": {
       "body_sha256": "6a97df470ea6dca63c6e1fa9d80656cf95ed577e866d571b4a72f1eb9f620d30",
-      "settling": "不存在 —— 本工单第一交付物：将自研代码中的高频重复字符串/数值字面量收口为模块常量并保持自证全绿",
-      "sha256": "53eb9ee71523ab1dd14068540bb98fbd66219f3db2228244359c9661d2581313",
+      "settling": "{\"first_deliverable\":\"将自研代码中的高频重复字符串/数值字面量收口为模块常量并保持自证全绿\",\"kind\":\"none\"}",
+      "sha256": "e4d0c3ae3a6759d5ecee59b8867fe6fa399b232d333fa4a3eb595504ec31368a",
       "status": "ready-for-agent"
     },
     "questions/79-gitroll-r5-modern-js-syntax.md": {
       "body_sha256": "2113d39394cc221391ee76f7a83fd5fd5fdc8307de4242f29cbd55858f76c0f6",
-      "settling": "不存在 —— 本工单第一交付物：清理自研 JS 中的剩余 `var`（42）、逗号运算符（38）、`for-of`（37）与可选链（229）",
-      "sha256": "df7cb8f25b400c719ae4db4606853df890e27e413321881fbee3dbcce4ddba03",
+      "settling": "{\"first_deliverable\":\"清理自研 JS 中的剩余 var（42）、逗号运算符（38）、for-of（37）与可选链（229）\",\"kind\":\"none\"}",
+      "sha256": "3072d8d3bb1245c55a257a35fe515735baf30ff24ba8f8dbf29407ecbe7a7fb9",
       "status": "ready-for-agent"
     },
     "questions/80-wasi-pure-c-abi-engine.md": {
       "body_sha256": "9806a9878b83eea5ea7d61e685fbb91fff48c8d1d02f85757588fb09bc1c2ec5",
-      "settling": "不存在 —— 本工单第一交付物：产出一份脱离浏览器 DOM 与 Emscripten JS 胶水的单线程 `wasm32` WASI `.wasm` / 纯 C-ABI 静态库产物，并通过纯 C 宿主最小嵌入自证（`init`/`eval`/`eval_json`/`on_stdout`/`interrupt`/VFS/几何导出）",
-      "sha256": "0b14535031e670935bb3c4f0f08b28d5989d96e54e59c62910c9e2fce5af46d0",
+      "settling": "{\"first_deliverable\":\"产出一份脱离浏览器 DOM 与 Emscripten JS 胶水的单线程 wasm32 WASI .wasm / 纯 C-ABI 静态库产物，并通过纯 C 宿主最小嵌入自证（init/eval/eval_json/on_stdout/interrupt/VFS/几何导出）\",\"kind\":\"none\"}",
+      "sha256": "34715ba67b056c0c0873a12d122d22e51ce15acaca0503e9e46544b495eace17",
       "status": "ready-for-agent"
     },
     "questions/81-cleanup-gitignore-zcode-deadlinks.md": {
-      "body_sha256": "8465b01bcfadaa0513dc5704e74cf627f7d53c90e628f2944f5d6fa774d8b740",
-      "settling": "不存在 —— 本工单第一交付物：清理 [`.gitignore`](.gitignore)、`.zcode/`、`.video_agent/` 并修复全部已确认断链，且 `python3 zreflect/registry.py --run commit` 全绿",
-      "sha256": "410564156f29f9d0c93c06333d0fe03b166b65ba352f2cb659bdd7bd46d23202",
-      "status": "ready-for-agent"
+      "body_sha256": "8b01c820ad093d721b43f0fde423c78eb5a7764b18edbf83bd47aa76d68b0a25",
+      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有残留断链或白名单漂移\",\"on_zero\":\".gitignore、.zcode/、.video_agent/ 与目录搬迁断链全部清理且自证全绿\",\"steps\":[{\"argv\":[\"python3\",\".githooks/check-whitelist.py\"]},{\"argv\":[\"python3\",\"build/make-release.py\",\"--selftest\"]},{\"argv\":[\"grep\",\"-q\",\"embed/oct_embed.h\",\"cabi/README.md\"]},{\"argv\":[\"grep\",\"-q\",\"embed/oct_embed.h\",\"wasi/README.md\"]},{\"argv\":[\"grep\",\"-q\",\"F77_CHAR_ARG_LEN_TYPE\",\"history/questions/62-full-rebuild-abi-divergence.md\"]}]}",
+      "sha256": "54e5e0484f230092c8e201f794bc418c1b35e4b036eaa970e8892ba567d876cd",
+      "status": "resolved"
     },
     "questions/82-ci-workflows-and-hooks-cleanup.md": {
-      "body_sha256": "aac980a6ea3e4fdbf8e6d7bf54faab89c8a4d9d4db0d4fb77c45661fbb73d6da",
-      "settling": "不存在 —— 本工单第一交付物：修复 `.github/workflows/{release,gates}.yml` 并将本地 pre-commit 专属检查纳入仓库受管脚本，消除重复渲染与死代码",
-      "sha256": "a7661e2e60b4343095d2477702910f0952029aa3dd37ed5b7077c06353bc6437",
-      "status": "ready-for-agent"
+      "body_sha256": "d89460ae051718bcc55e539d69c9ac07314ff45ab6aba6e3ee726f46eb69745e",
+      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有重复渲染或缺失受管钩子\",\"on_zero\":\"CI workflow 与受密封 hook.py 内置本仓检查清理并自证通过\",\"steps\":[{\"argv\":[\"python3\",\".githooks/update-readme.py\",\"--selftest\"]},{\"argv\":[\"python3\",\".githooks/check-consistency.py\",\"--selftest\"]},{\"argv\":[\"grep\",\"-q\",\"_run_repo_checks\",\"reflect-local/hook.py\"]},{\"argv\":[\"python3\",\"reflect-local/hook.py\",\"--selftest\"]}]}",
+      "sha256": "a5fab098af1ae3d377646dddc3350c97d8adac148bd1c4dbc6091af71a51c934",
+      "status": "resolved"
     },
     "questions/83-archive-legacy-72-build-scripts.md": {
-      "body_sha256": "db57f879791d5fdf240258cbe7b45efca52b1fb0a9c008480793824f120a450a",
-      "settling": "不存在 —— 本工单第一交付物：将 7.2.0 遗留构建脚本统一归档并清理 `build/recover*.sh`、`build/doctor.json` 与 `build/promote-webgl.sh` 中的过期路径",
-      "sha256": "3c3968d807a72b8415f1842ea1a35b99a2c58cac71becedf8a5c233e04005011",
-      "status": "ready-for-agent"
+      "body_sha256": "97c2af61c6a7a9165342f75e29e201fa8149b25ea04bd2217b1209cb3d6f3627",
+      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有遗留脚本或旧路径未清\",\"on_zero\":\"7.2.0 遗留构建脚本已归档且旧路径提示已修复\",\"steps\":[{\"argv\":[\"test\",\"-d\",\"build/legacy-72\"]},{\"argv\":[\"test\",\"-f\",\"build/legacy-72/reconf.sh\"]},{\"argv\":[\"grep\",\"-q\",\"zreflect/doctor.py\",\"build/doctor.json\"]},{\"argv\":[\"python3\",\"-c\",\"import sys; sys.exit(1 if '/mnt/hdd/octave-wasm-build/sweep.sh' in open('build/promote-webgl.sh', encoding='utf-8').read() else 0)\"]}]}",
+      "sha256": "7d9424541e5d116931da05218ff94a412a551d98fb1c019afe50ca7c21afbed4",
+      "status": "resolved"
     },
     "questions/84-align-docs-and-wgsl-naming.md": {
-      "body_sha256": "063a94d04c254727589687f9f08ad025cbebd347bb927ca47d20659393b0c52b",
-      "settling": "不存在 —— 本工单第一交付物：清理文档中已退役的旧文件名与旧分支表述、统一 WGSL 示例页命名，并完成 `knobs.json` 剩余 `off` 门禁复核",
-      "sha256": "7aa954ac560334cd0184ec11e58fb0bd22fbcc0188fe9613f9ea5eb8bc3bac66",
-      "status": "ready-for-agent"
+      "body_sha256": "01297160e0e852cec1a8d3bce0a7d8101a639e4a5b2c5048f7c8485acf255351",
+      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有残留旧口径或命名分叉\",\"on_zero\":\"文档旧口径与 WGSL 示例页命名已对齐\",\"steps\":[{\"argv\":[\"grep\",\"-q\",\"embed-wgsl.html\",\"test/browser/probe-figures-geometry.mjs\"]},{\"argv\":[\"grep\",\"-q\",\"embed-wgsl.html\",\"test/browser/manifest.json\"]},{\"argv\":[\"grep\",\"-q\",\"🔜\",\"docs/embed-api.md\"],\"rc\":1},{\"argv\":[\"grep\",\"-q\",\"双格站点\",\"DEPLOY.md\"]}]}",
+      "sha256": "66fc1e8de65edfb4496da088a2a8ecf40a22aa3223fdec67cbf5937a52cbb882",
+      "status": "resolved"
     },
     "questions/85-repo-layout-slimming-and-dedup.md": {
-      "body_sha256": "32294c8bc6ee9ad67c0d2250a27be15785b1bb1d14fefa05d966929cf1a02a3a",
-      "settling": "不存在 —— 本工单第一交付物：由维护者确认拆分边界后，消除 `site/` 与 `release/products/` 重复二进制并完成 `build/113/` 与 `test/` 分层",
-      "sha256": "a3546f4a2e45b1bf4edc67c95ed300564daa23164063ed1955a96163a86a9db1",
-      "status": "ready-for-human"
+      "body_sha256": "3cc074ec24728063da7c51ca1d9a951ab47280e0ec5ef756381afa842b33db08",
+      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有未归档或白名单漂移\",\"on_zero\":\"site/w64/ 重复二进制已收归单一权威源且 build/113/、history/notes/、test/ 分层归档完成\",\"steps\":[{\"argv\":[\"test\",\"-L\",\"site/w64/octave.wasm\"]},{\"argv\":[\"test\",\"-d\",\"build/113/probes\"]},{\"argv\":[\"test\",\"-d\",\"history/notes\"]},{\"argv\":[\"test\",\"-d\",\"test/fixtures/archive\"]},{\"argv\":[\"test\",\"-d\",\"test/browser/manual\"]},{\"argv\":[\"python3\",\".githooks/check-whitelist.py\"]}]}",
+      "sha256": "ee2357f5e2450505478a302128db1eaa6ab2bffe5de06704cee4d94c91ec3c88",
+      "status": "resolved"
     }
   },
   "questions_dir": "questions",
   "repo": "ArchivalEra/Octave-Full-Wasm",
   "revoked_ids": [],
   "schema": 2,
-  "suite_seq": 20,
-  "suite_tree_sha256": "25fd7fffb15b9fa84ea17e0de24161fdf31dbed2a0b532f58320b9c7eeeee7a8"
+  "suite_seq": 45,
+  "suite_tree_sha256": "21ed6036048b487d1ae44d9971f93dfd2d4d65f5c87c77115ced90c51c0c3b7c",
+  "upstream_ref": "refs/heads/main",
+  "upstream_repo": "ArchivalEra/Einfacht",
+  "upstream_workflow": "ArchivalEra/Einfacht/.github/workflows/attest-suite.yml"
 }

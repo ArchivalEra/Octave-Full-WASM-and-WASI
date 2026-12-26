@@ -9,7 +9,7 @@
 | 文件/目录 | 说明 |
 |---|---|
 | `octave.wasm` / `octave.js` / `octave.data` | 主产物（Octave 11.3.0 + JSPI 交互线；wasm sha 见 `check-deploy-sha.sh`） |
-| `w64/` `w64-base/` | **另外两档产物**（同名文件、子目录区分；threads 档已删——三线裁决 2026-10-17；选档表见下节与 `bridge/lane.js`） |
+| `w64/` | **wasm64 多线程档**（同名文件、子目录区分；`threads` 与 `w64-base` 已删；选档表见下节与 `bridge/lane.js`） |
 | `lanes.js` | **档清单**（生成物）：这个站点**真的**部署了哪几档，页面同步读它 —— 别手改，要改跑 `build/gen-lanes.sh` |
 | `octave.build.json` | **产物身份证**（A1/A2）：只记**量到的事实**（`simd.v128` / `jspi_entry` / gl4es 命中 / 8 个字体 / IDBFS / fontconfig / 三件套 sha / BLAS 归档 sha / 导出条目数），`verdict=="ok"` 表示它被某个模式的声明核对过。页面开机读它填 `Capabilities`（缺了不致命） |
 | `octave-core.js` | **内核**（A2）：页面与 worker 共用的那一份；`index.html` 与 `octave-worker.js` 都依赖它 |
@@ -27,23 +27,22 @@
 现役 `octave.wasm` 的 sha 与 `measured.simd.v128` 见 `FACTS.json` 的 `wasm_sha` / `wasm_v128`（手查：
 `llvm-objdump -d octave.wasm | grep -c v128`）。
 
-## ★ 三档（三线裁决 2026-10-17；threads 档已删——wasm32 永远单线程）：同名文件、按目录分档 + **宿主发 COI 头才吃到多线程/64 位**
+## ★ 双格站点（`base` / `w64`；`threads` 与 `w64-base` 已删）：同名文件、按目录分档 + **宿主发 COI 头才吃到多线程/64 位**
 
-本站点带**三档产物**，文件名逐字相同，只有**目录**不同（选档表在 `bridge/lane.js` 的 `FILES`）。
-~~`threads/`~~（wasm32+atomics 多线程）是畸形档，2026-10-17 整档删除（HISTORY §5.108）——
-宿主发 COI 但引擎无 memory64 的浏览器现在落 **base**（wasm32 线 = 单线程，全兼容）：
+本站点带**双格产物**（`base` 与 `w64`），文件名逐字相同，只有**目录**不同（选档表在 `bridge/lane.js` 的 `FILES`）。
+~~`threads/`~~（wasm32+atomics 多线程）与 ~~`w64-base/`~~ 已删除 ——
+宿主未发 COI 或引擎无 memory64 的浏览器落 **base**（wasm32 线 = 单线程，全兼容）：
 
 | 档 | 文件 | 什么时候用 | 硬前提 |
 |---|---|---|---|
 | `base` | 根目录 `octave.{wasm,js,data}` | **任何**静态托管的底线（页面默认回落到它）；wasm32 线的全部 | 无 |
 | `w64` | `w64/octave.{wasm,js,data}` | 宿主发了 COI 头 **且** 引擎支持 memory64（memory64 + pthread + **线程版 OpenBLAS -O3**，2026-10-02；**最快交付形态**，BLAS 重负载见台账 `w64_ob_matmul500_speedup` / `w64_ob_matmul500_s`；**wasm 上限 8GB、实测存活 7.45 GiB** —— 台账 `mem_live_ceiling_gib` / `w64_big_heap`） | COI + `SharedArrayBuffer` + memory64 |
-| `w64-base` | `w64-base/octave.{wasm,js,data}` | 引擎支持 memory64 但宿主**没发** COI 头（单线程 64 位回退格——**不是产品线**） | memory64 |
 
 **选档判据是同步的**（加载胶水**之前**就得定档）：`crossOriginIsolated === true` 且
 `SharedArrayBuffer` 可用（轴 1）× `WebAssembly.Memory({address:'i64'})` 可用（轴 2）×
 **这个站点到底部署了哪几档**（轴 3 = `lanes.js`，由 `build/gen-lanes.sh` 按磁盘生成）。
 轴 3 存在的原因：只按能力选档会在"只部署了 base"的站点上挑 `w64` 并 **404**
-（实测代价见工单 23）。显式覆盖：`?lane=base|w64|w64-base`（threads 已不是合法覆盖名——输入它会被忽略并落自动选档）。
+（实测代价见工单 23）。显式覆盖：`?lane=base|w64`（`threads` / `w64-base` 已不是合法覆盖名——输入会被忽略并落自动选档）。
 
 - ⚠️ **覆盖不改物理前提**：在没有 COI 的页面上强选 `w64` 会**响亮地失败**
   （不是静默降级）—— 这是有意的可证伪档（`test/browser/probe-lane.mjs` 的 Cell 6/7）。
@@ -60,7 +59,7 @@ Cross-Origin-Embedder-Policy: require-corp
 - 本地参考实现（两条，口径相同）：
   · 仓库里：`python3 build/serve-coi.py --dir <站点目录> --port 8761`；
   · **交付包自带**：`python3 serve.py [端口] [目录]` —— B6 起它**默认就发这两个头**，
-    加 `--no-coi` 才是"不发头"的那一侧（那条路径正是"宿主不发 ⇒ 页面落 `w64-base`/`base`"的本地复现）。
+    加 `--no-coi` 才是"不发头"的那一侧（那条路径正是"宿主不发 ⇒ 页面落 `base`"的本地复现）。
   **别用 `python3 -m http.server` 测多线程档** —— 它发不了这两个头，页面会**静默**落回基础档
   （不报错，只是没线程、也没有 64 位地址空间）。
 - GitHub Pages **发不了**这两个头 ⇒ 在线版本跑的是 `base`（其余两档在那儿等于闲置，
@@ -78,7 +77,7 @@ Cross-Origin-Embedder-Policy: require-corp
     "refblas w64 比 wasm32 慢 1.17–1.72×" 作为**历史**仍成立（i64 指针有代价），只是被
     OpenBLAS 的收益盖过了；解释器标量循环仍无优化目标（Q4=a，见 `.scratch/perf-max/`）。
   · ~~也没有更大的堆~~ ⇒ **2026-10-02 已兑现**：`MAXIMUM_MEMORY=8GB` 进 relink 受管辖模式表
-    （w64/w64-base），wasm 内存上限 2 GiB → **8GB**，逐块分配实测存活 **7.45 GiB**
+    （`w64`），wasm 内存上限 2 GiB → **8GB**，逐块分配实测存活 **7.45 GiB**
     （台账 `mem_live_ceiling_gib` / `w64_big_heap`）。空载占用**不变**（wasm 初始 128MB 按需增长，
     上限是虚顶不预占；JS 堆 ~28 MB —— 8GB 版与 2GB 版实测同价）。wasm 内存**只涨不缩**：
     跑过大题后 buffer 停在峰值直到刷新页面。perf-max 票 03。

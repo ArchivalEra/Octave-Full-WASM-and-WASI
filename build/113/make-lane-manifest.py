@@ -277,10 +277,11 @@ def main(argv):
         man = json.load(fh)
     # ★ 两档产物**烤进去的 install 前缀**：从 wasm 里**读**（不猜）。车道清单里挂在
     #   `<前缀>/share/octave/11.3.0/etc/...` 的数据资产必须跟着档走（见 `baked_prefix` 的注释）。
-    mf = _one(baked_prefix(os.path.join(site, "octave.wasm")))
+    _OCTAVE_WASM = "octave.wasm"
+    mf = _one(baked_prefix(os.path.join(site, _OCTAVE_WASM)))
     cand_paths = [
-        os.path.join(site, lane_name, "octave.wasm"),
-        os.path.join(site, "%s-out" % lane_name, "octave.wasm"),
+        os.path.join(site, lane_name, _OCTAVE_WASM),
+        os.path.join(site, "%s-out" % lane_name, _OCTAVE_WASM),
     ]
     mt = None
     for cand in cand_paths:
@@ -295,8 +296,8 @@ def main(argv):
         # fail-closed：要改口却读不到前缀 ⇒ 宁可拒绝，也不生成一份"挂错档"的清单
         print("FATAL: 基础清单里有 install 前缀的挂载，但读不到两档产物烤的前缀"
               "（基础 %r / 车道 %r）" % (mf, mt), file=sys.stderr)
-        print("       找的是：%s 与 %s" % (os.path.join(site, "octave.wasm"),
-                                          os.path.join(site, lane_name, "octave.wasm")), file=sys.stderr)
+        print("       找的是：%s 与 %s" % (os.path.join(site, _OCTAVE_WASM),
+                                          os.path.join(site, lane_name, _OCTAVE_WASM)), file=sys.stderr)
         return 2
     if mf and mt:
         print("   产物烤的前缀：基础 %s / 车道 %s" % (mf, mt))

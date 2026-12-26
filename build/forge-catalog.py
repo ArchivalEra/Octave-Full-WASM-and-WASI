@@ -49,6 +49,14 @@ def octave_from_fork():
     return m.group(1) if m else None
 
 
+FORGE_TAR_FMT = "assets/forge/%s-%s.tar.gz"
+OMC_WASM = "OpenModelicaCompiler_bg.wasm"
+OMC_JS = "OpenModelicaCompiler.js"
+PYODIDE_WASM = "pyodide.asm.wasm"
+CLANG_WASM = "clang.wasm"
+MANIFEST_JSON = "manifest.json"
+
+
 def sha256_file(path, chunk=1 << 20):
     h = hashlib.sha256()
     with open(path, "rb") as fh:
@@ -214,7 +222,7 @@ def resolve(shelf, octave, allow_unverified, cache=None):
         for _v2 in (e.get("versions") or []):
             if not octave_ok(octave, _v2.get("requires")):
                 continue                       # 不兼容本 Octave 的版本不进候选集（与 pick_version 同判据）
-            _vurl = "assets/forge/%s-%s.tar.gz" % (name, _v2["version"])
+            _vurl = FORGE_TAR_FMT % (name, _v2["version"])
             _vsrc = os.path.join(cache, "%s-%s.tar.gz" % (name, _v2["version"]))
             _vk = _v2.get("kinds") or []
             if os.path.isfile(_vsrc):
@@ -241,7 +249,7 @@ def resolve(shelf, octave, allow_unverified, cache=None):
             "version": v["version"],
             "size": v.get("size") or (os.path.getsize(src) if os.path.isfile(src) else 0),
             "sha256": v["sha256"],
-            "url": "assets/forge/%s-%s.tar.gz" % (name, v["version"]),  # **同源相对路径**
+            "url": FORGE_TAR_FMT % (name, v["version"]),  # **同源相对路径**
             "upstream_url": v.get("url", ""),
             "versions": _cands,
             "deps": e.get("depends") or [],
@@ -348,8 +356,8 @@ def _om_ledger():
     except (OSError, ValueError) as e:
         return None, ["[omc] OM 台账读不到（%s：%s）" % (OM_FACTS_PATH, e)]
     want = {
-        "OpenModelicaCompiler_bg.wasm": ("omc_web_wasm_sha", "omc_web_wasm_bytes"),
-        "OpenModelicaCompiler.js": ("omc_web_js_sha", "omc_web_js_bytes"),
+        OMC_WASM: ("omc_web_wasm_sha", "omc_web_wasm_bytes"),
+        OMC_JS: ("omc_web_js_sha", "omc_web_js_bytes"),
     }
     ledger, problems = {}, []
     for fname, (sha_key, bytes_key) in want.items():
@@ -383,12 +391,12 @@ def capability_entries(site, om_ledger=_OM_AUTO):
     entries, problems = [], []
     # 目前唯一的能力层 = Pyodide（符号计算用；未来 clang 工具链走同一条）
     py_root = os.path.join(site, "assets", "pyodide")
-    py_wasm = os.path.join(py_root, "pyodide", "pyodide.asm.wasm")
+    py_wasm = os.path.join(py_root, "pyodide", PYODIDE_WASM)
     if not os.path.isdir(py_root):
         problems.append("能力层缺失：assets/pyodide/ 不在站点（跑 build/113/provision-pyodide.sh fetch）")
         return entries, problems
     if not os.path.isfile(py_wasm):
-        problems.append("能力层残缺：assets/pyodide/pyodide/pyodide.asm.wasm 不在")
+        problems.append("能力层残缺：assets/pyodide/pyodide/%s 不在" % PYODIDE_WASM)
         return entries, problems
     # 字节规模（进度/预算用；不手抄 —— 数出来）
     total = 0
@@ -427,11 +435,11 @@ def capability_entries(site, om_ledger=_OM_AUTO):
     #   sha 取**主件**（clang.wasm）—— 与 pyodide 取 pyodide.asm.wasm 同款；
     #   size = 整树预算（裁决：form:tree 的 size 是整树，url 指树里主件）。
     lw_root = os.path.join(site, "assets", "llvm")
-    lw_main = os.path.join(lw_root, "clang.wasm")
+    lw_main = os.path.join(lw_root, CLANG_WASM)
     if not os.path.isdir(lw_root):
         problems.append("能力层缺失：assets/llvm/ 不在站点（跑 build/113/provision-llvm-wasm.sh fetch）")
     elif not os.path.isfile(lw_main):
-        problems.append("能力层残缺：assets/llvm/clang.wasm 不在（provision 未完成？）")
+        problems.append("能力层残缺：assets/llvm/%s 不在（provision 未完成？）" % CLANG_WASM)
     else:
         total = 0
         for base, _dirs, files in os.walk(lw_root):
@@ -444,7 +452,7 @@ def capability_entries(site, om_ledger=_OM_AUTO):
         # 是硬编码的先例；这里按"能读就读，读不到就不编"的原则办）。
         lw_ver = ""
         try:
-            with open(os.path.join(lw_root, "manifest.json"), encoding="utf-8") as fh:
+            with open(os.path.join(lw_root, MANIFEST_JSON), encoding="utf-8") as fh:
                 _m = json.load(fh)
             # emcc 版本串形如 "emcc (Emscripten …) 6.0.12 (5488e08…)" ⇒ 取**数字版本**
             # （`.split()[1]` 会得到 "(Emscripten" —— 实测踩到，已改成正则取 x.y.z）

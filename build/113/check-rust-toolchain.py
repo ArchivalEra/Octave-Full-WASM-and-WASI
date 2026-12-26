@@ -78,9 +78,11 @@ def check(root=RUST, build_dir=None):
                             % panic)
 
     # ④ 两档构建脚本 + 各自的 target
+    _RS_32 = "build-rustsort.sh"
+    _RS_64 = "build-rustsort-w64.sh"
     want = {
-        "build-rustsort.sh": ("wasm32", r"wasm32-unknown-emscripten"),
-        "build-rustsort-w64.sh": ("wasm64", r"wasm64-unknown-unknown"),
+        _RS_32: ("wasm32", r"wasm32-unknown-emscripten"),
+        _RS_64: ("wasm64", r"wasm64-unknown-unknown"),
     }
     targets = {}
     for fn, (lane, pat) in want.items():
@@ -122,10 +124,12 @@ def selftest():
     S32 = 'rustc --target wasm32-unknown-emscripten\n'
     S64 = 'cargo build -Z build-std --target wasm64-unknown-unknown\n'
 
+    _RS_32 = "build-rustsort.sh"
+    _RS_64 = "build-rustsort-w64.sh"
     with tempfile.TemporaryDirectory() as tmp:
         # ① 正常：四条全对 ⇒ 不报
         r1 = os.path.join(tmp, "ok", "rust")
-        mk(r1, GOOD_TC, GOOD_CARGO, {"build-rustsort.sh": S32, "build-rustsort-w64.sh": S64})
+        mk(r1, GOOD_TC, GOOD_CARGO, {_RS_32: S32, _RS_64: S64})
         p, meas = check(r1)
         cases.append(("四条不变式全对 ⇒ 不报（并量出 channel/targets）",
                       p == [] and meas.get("channel") == "nightly-2026-10-01"
@@ -134,7 +138,7 @@ def selftest():
         # ② 反向：浮名 channel ⇒ 必报
         r2 = os.path.join(tmp, "float", "rust")
         mk(r2, '[toolchain]\nchannel = "nightly"\n', GOOD_CARGO,
-           {"build-rustsort.sh": S32, "build-rustsort-w64.sh": S64})
+           {_RS_32: S32, _RS_64: S64})
         cases.append(("★ channel 是浮名 nightly ⇒ 必报（等于没钉）",
                       any("不是**钉版**" in x for x in check(r2)[0])))
 
@@ -142,7 +146,7 @@ def selftest():
         r3 = os.path.join(tmp, "cdylib", "rust")
         mk(r3, GOOD_TC, '[package]\nname="x"\n[lib]\ncrate-type = ["cdylib"]\n'
                         '[profile.release]\npanic = "abort"\n',
-           {"build-rustsort.sh": S32, "build-rustsort-w64.sh": S64})
+           {_RS_32: S32, _RS_64: S64})
         cases.append(("★ crate-type 缺 staticlib ⇒ 必报（cdylib 让弱符号判空失效）",
                       any("staticlib" in x for x in check(r3)[0])))
 
@@ -150,15 +154,15 @@ def selftest():
         r4 = os.path.join(tmp, "unwind", "rust")
         mk(r4, GOOD_TC, '[package]\nname="x"\n[lib]\ncrate-type = ["staticlib"]\n'
                         '[profile.release]\npanic = "unwind"\n',
-           {"build-rustsort.sh": S32, "build-rustsort-w64.sh": S64})
+           {_RS_32: S32, _RS_64: S64})
         cases.append(("★ panic=unwind ⇒ 必报（wasm 无 unwind）",
                       any("panic" in x for x in check(r4)[0])))
 
         # ⑤ 反向：w64 脚本钉错 target（用 wasm64-unknown-emscripten，rustc 不存在）⇒ 必报
         r5 = os.path.join(tmp, "badtarget", "rust")
         mk(r5, GOOD_TC, GOOD_CARGO,
-           {"build-rustsort.sh": S32,
-            "build-rustsort-w64.sh": 'cargo build --target wasm64-unknown-emscripten\n'})
+           {_RS_32: S32,
+            _RS_64: 'cargo build --target wasm64-unknown-emscripten\n'})
         cases.append(("★ w64 脚本钉 wasm64-unknown-emscripten（rustc 无此 target）⇒ 必报",
                       any("wasm64" in x and "target" in x for x in check(r5)[0])))
 

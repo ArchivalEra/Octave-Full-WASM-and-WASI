@@ -49,18 +49,16 @@
 
 **断言有三种，各有去处**：
 
-- **实测**：写进活状态（`HANDOFF.md`），旁边带复跑命令。
+- **实测**：写进活状态（`STATE.md` / `FACTS.json`），旁边带复跑命令。
 - **推断**：写进 `build/113/NOTES-*.md`，**并注明哪个实验能结案它**。
   写不出结案实验的推断 = 猜想，**不许**留在活状态。
-- **被推翻**：登记进 `retractions.json`（每条带可复跑 `evidence` 命令）。
-  `zreflect/check_retractions.py` 会在它**重新出现**时报错。
 
 判据怎么写：**`—— rc=0 ⇒ 结论A；rc=7 ⇒ 结论B`** 这种**两种可区分结论**的形状。
 只描述做法、不描述判据的句子证伪不了任何事。
 
 ### ④ 你发现一个问题还没答案
 
-开成工单：`.scratch/open-questions/issues/NN-<slug>.md`（一个文件一张单），
+开成工单：`questions/NN-<slug>.md`（一个文件一张单），
 头部必须有 `**Settling:**` 行（格式见 `docs/agents/issue-tracker.md`）。
 **写不出结算件的悬案是合法的**：写 `不存在 —— 本工单第一交付物就是造它`，**别编假路径**。
 结案后 `Status:` 置 `resolved` 并追加 `## Answer`，**别删文件**——历史要留。
@@ -108,9 +106,7 @@ git add -A && git commit …                # pre-commit 会自动复核以上�
   散文里 —— 而那份产物**后来又被重编过一次**，散文里的数字（734 / 4,189,800 / 44）
   **当场过期**，没有任何东西报警。**上了键，改口守卫就会拦**（那正是它存在的理由）。
 
-**⚠️ 已知缺口（如实记）**：悬案台账（`.scratch/open-questions/issues/`）目前**没有**本仓闸门盯着
-——检查器在归档仓 `zcode-reflect` 里，没接进本仓的 `gates-selftest.sh` 名单。
-所以"工单格式对不对"现在靠自觉。要收紧就把那个检查器搬进来登记。
+**悬案台账守护**：`questions/` 受 `zreflect/check_questions.py` 与 Trust v2 守护（校验 `Status:`、`Settling:` 与时间戳）。
 
 ---
 
@@ -118,12 +114,11 @@ git add -A && git commit …                # pre-commit 会自动复核以上�
 
 | 块 | 谁生成 | 装什么 |
 |---|---|---|
-| `STATE.md` 的 `AUTO:FACTS` | `zreflect/facts.py --render-doc` | 测出来的数字（唯一产地） |
-| `HANDOFF.md` 的 `AUTO:STATE` | `.githooks/update-handoff.py` | 部署件 sha/体积、最近一次全绿回归 |
+| `STATE.md` 的 `AUTO:FACTS` / `AUTO:GATES` | `zreflect/facts.py --render-doc` | 测出来的数字与门禁状态（唯一产地） |
 | `README.md` 的 `AUTO:FILES` | `.githooks/update-readme.py` | 文件清单 |
 
-**文档分层**（闸门只查活状态）：`HANDOFF.md` = 活状态（断言必须与产物一致）；
-`build/113/PLAN-*.md` = 带日期的批次记录（允许"当时如此"）；`HISTORY.md` = append-only 历史
+**文档分层**（闸门只查活状态）：`STATE.md` = 活状态（断言必须与产物一致）；
+`build/113/PLAN-*.md` = 带日期的批次记录（允许"当时如此"）；`history/` = append-only 历史
 （**不在扫描范围**，里面的原文保留是对的）；`build/113/NOTES-*.md` = 机制与推断。
 
 ---
@@ -133,10 +128,9 @@ git add -A && git commit …                # pre-commit 会自动复核以上�
 | 想知道什么 | 看哪里 |
 |---|---|
 | 纪律全文（五条事实纪律 + 三条不可违背） | `AGENTS.md` |
-| 术语（"闸门"在这仓至少指 6 种东西，这里拆成具名术语） | `CONTEXT.md` |
-| 你的工作令 | `.scratch/open-questions/issues/18-wasm64-final-integration.md` |
+| 悬案台账（未结案 / 已结案） | `questions/` 与 `history/questions/` |
 | `Settling:` 行怎么写 | `docs/agents/issue-tracker.md` |
-| 什么话不能说 | `build/lib/retractions.json` |
+| 什么话不能说 / 不变式 | `invariants.json` |
 | 你这份需求的来龙去脉 | `build/113/PLAN-wasm64.md` |
 
 ## 复跑契约（Einfacht #4 ④⑤ 移植，2026-10-02）

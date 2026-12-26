@@ -213,7 +213,8 @@ def sample(snippet=None, lane="w64", kind="cpu", top=10, profile_dir=None,
               "unnamed_pct": round(sum(h["selfPct"] for h in hotspots
                                        if h["name"].startswith("«索引»")), 1),
               "trusted": cal["ok"]}
-    open(os.path.join(logdir, "report.json"), "w", encoding="utf-8").write(
+    _REPORT_JSON = "report.json"
+    open(os.path.join(logdir, _REPORT_JSON), "w", encoding="utf-8").write(
         json.dumps(report, ensure_ascii=False, indent=1) + "\n")
     return report
 
@@ -234,15 +235,16 @@ def calibrate_check():
 def read_facts(log_dir=None):
     """从最近一份 report.json 造事实：`hotpath_top`（值）+ 仪器健康 + 见证。
     纯函数：不构建、不采样、不碰容器 —— 可审计的部分冻在日志上。"""
+    _REPORT_JSON = "report.json"
     if log_dir is None:
         if not os.path.isdir(LOGROOT):
             return {}
         subs = sorted(d for d in os.listdir(LOGROOT)
-                      if os.path.isfile(os.path.join(LOGROOT, d, "report.json")))
+                      if os.path.isfile(os.path.join(LOGROOT, d, _REPORT_JSON)))
         if not subs:
             return {}
         log_dir = os.path.join(LOGROOT, subs[-1])
-    rp = os.path.join(log_dir, "report.json")
+    rp = os.path.join(log_dir, _REPORT_JSON)
     if not os.path.isfile(rp):
         return {}
     rep = json.load(open(rp, encoding="utf-8"))
@@ -250,8 +252,8 @@ def read_facts(log_dir=None):
     return {
         "hotpath_top": {
             "value": "%s %.1f%%" % (top["name"], top["selfPct"]),
-            "cmd": "读 %s/report.json 的 hotspots[0]（重活 ⇒ 不逐字复跑）" % log_dir,
-            "source": "%s/report.json" % log_dir,
+            "cmd": "读 %s/%s 的 hotspots[0]（重活 ⇒ 不逐字复跑）" % (log_dir, _REPORT_JSON),
+            "source": "%s/%s" % (log_dir, _REPORT_JSON),
             "measured_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             "first_seen": time.strftime("%Y-%m-%d"),
             "replay": False,
