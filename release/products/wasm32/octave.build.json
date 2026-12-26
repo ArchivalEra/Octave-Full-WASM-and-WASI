@@ -2,7 +2,7 @@
  "schema": 1,
  "tool": {
   "name": "link-web.sh",
-  "script_sha256": "199111afd28e442435267986e435ea638e564d27fa668ffad963d52f57d3ff44",
+  "script_sha256": "2e1149d953cabfa206c006fa85abeba3b413a9dabb11a7188926e3efacc79904",
   "emcc": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.12 (5488e0871d46d19a3209988190fa6a653126256f)",
   "manifest_writer": {
    "name": "write-build-manifest.py",
@@ -10,9 +10,9 @@
   }
  },
  "build": {
-  "when": "2026-11-02T05:07:41+0000",
-  "out": "/src/websrc/product",
-  "mode": "product"
+  "when": "2026-12-26T04:35:06+0000",
+  "out": "/src/websrc/wasm32-release-out",
+  "mode": "wasm32"
  },
  "declared": {
   "main_module": 2,
@@ -73,8 +73,8 @@
     "bytes": 29621256
    },
    "octave.js": {
-    "sha256": "a12acb29190aff83331d40b7a796f8eecb2aba9d42e3d74b32c4c57dc27ef4f0",
-    "bytes": 464339
+    "sha256": "0b4a98216afc536f10015cac6f762aa13dfb2e8498ac9760982a5b04e7cb4c09",
+    "bytes": 464372
    },
    "octave.data": {
     "sha256": "1a2e71a64d8e9b223fb8162ce2714e1fce18d3517ed95c73b7adfada31d7c35f",
@@ -85,7 +85,7 @@
  "inputs": {
   "link_web_sh": {
    "path": "/src/bin/link-web.sh",
-   "sha256": "199111afd28e442435267986e435ea638e564d27fa668ffad963d52f57d3ff44"
+   "sha256": "2e1149d953cabfa206c006fa85abeba3b413a9dabb11a7188926e3efacc79904"
   },
   "blas": {
    "resolved_dir": "/src/deps/lapack-simd/lib",
@@ -118,7 +118,7 @@
  "verdict": "ok",
  "mismatches": [],
  "checked": {
-  "when": "2026-11-02T05:07:42+0000",
+  "when": "2026-12-26T04:35:06+0000",
   "by": "check-build-manifest.py",
   "script_sha256": "08b29d6f6c7293e968c2580b8c0e3917d9a8a7f84423bf459c59214cf87d271d"
  }

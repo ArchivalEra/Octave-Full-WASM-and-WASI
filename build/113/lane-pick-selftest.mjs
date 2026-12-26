@@ -1,60 +1,108 @@
-// 选档器的**宿主侧纯函数自检**（工单 23；秒级、无浏览器、无依赖）
+// 选档器的宿主侧纯函数自检（一线一名：wasm32 / wasm64；零 silent fallback）
 // Copyright (C) 2026 ArchivalEra
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//
-// 为什么有它：`bridge/lane.js` 的 `pickFrom(env)` 是纯函数（喂一份"环境事实"⇒ 返回选哪一档），
-// 所以"站点只部署了 base 时**不许**选 w64"这件事可以在**宿主上**秒级证伪
-// —— 不必每改一次就去浏览器里跑四格。浏览器侧的端到端判据仍在 `probe-lane.mjs`。
-//
-// 用法：node build/113/lane-pick-selftest.mjs        （接在 build/glue-selftest.sh 里）
 import { readFileSync } from 'node:fs';
 
 const HERE = new URL('.', import.meta.url).pathname;
 const SRC = readFileSync(HERE + '../../bridge/lane.js', 'utf8');
 
-function pick (env) {
+function load(env) {
   const g = Object.assign({ self: null }, env);
   g.self = g;
   new Function('global', 'self', SRC)(g, g);
-  return g.octaveLaneState;
+  return g;
+}
+
+function pick(env) {
+  return load(env).octaveLaneState;
 }
 
 const SAB = function () {};
-const two = ['base', 'w64'];   // 两格（threads/w64-base 双死档）
-const onlyBase = ['base'];   // 无清单兜底 = [base]
+const two = ['wasm32', 'wasm64'];
+const only32 = ['wasm32'];
 const CASES = [
-  // ① 双档站（8761/8768）：引擎有 memory64 也**不许**选 w64（那档没部署）
-  ['站点只有 base + COI + m64 ⇒ base（不选没部署的 w64）',
-   { crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: true, __octaveLanes: onlyBase }, 'base'],
-  ['双档站 + 无 COI ⇒ base',
-   { crossOriginIsolated: false, memory64: true, __octaveLanes: two }, 'base'],
-  // ② **无清单**（老站点/第三方镜像）⇒ 历史形态，同样不许 w64
-  ['无清单 + COI + m64 ⇒ base（兜底只认 base；threads 已删）',
-   { crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: true }, 'base'],
-  // ③ 四格站（8848）：能力最优照旧
-  ['四格站 + COI + m64 ⇒ w64',
-   { crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: true, __octaveLanes: two }, 'w64'],
-  ['★ 无 COI（哪怕有 m64）⇒ base（master 线必须 COI；w64-base 死档）',
-   { crossOriginIsolated: false, memory64: true, __octaveLanes: two }, 'base'],
-  ['三格站 + COI + 无 m64 ⇒ base（wasm32 永远单线程——threads 已删的反向断言）',
-   { crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: false, __octaveLanes: two }, 'base'],
-  // ④ 退档与红线
-  ['只有 base 的站 + COI ⇒ base（退档，且 base 是底线）',
-   { crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: true, __octaveLanes: ['base'] }, 'base'],
-  ['清单只有 w64 但引擎无 m64 ⇒ base（不选不能跑的档）',
-   { crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: false, __octaveLanes: ['w64', 'base'] }, 'base'],
-  // ⑤ worker 宿主（B6 的红线：worker 里不许自动选线程档）
-  ['worker 宿主（importScripts 在场）⇒ base',
-   { importScripts: function () {}, crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: true, __octaveLanes: two }, 'base'],
+  ['站点只有 wasm32 + COI + m64 ⇒ wasm32',
+   () => pick({ crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: true, __octaveLanes: only32 }).lane === 'wasm32'],
+  ['双线站 + 无 COI ⇒ wasm32',
+   () => pick({ crossOriginIsolated: false, memory64: true, __octaveLanes: two }).lane === 'wasm32'],
+  ['双线站 + COI + m64 ⇒ wasm64',
+   () => pick({ crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: true, __octaveLanes: two }).lane === 'wasm64'],
+  ['双线站 + COI + 无 m64 ⇒ wasm32（且 why 记录探测原因）',
+   () => {
+     const st = pick({ crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: false, __octaveLanes: two });
+     return st.lane === 'wasm32' && st.why.includes('memory64');
+   }],
+  ['清单只有 wasm64 但引擎无 m64 ⇒ 必抛错（零 silent fallback）',
+   () => {
+     try { pick({ crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: false, __octaveLanes: ['wasm64'] }); return false; }
+     catch (e) { return String(e).includes('没有当前环境可运行的车道'); }
+   }],
+  ['★ 缺 lanes.js（无 __octaveLanes）⇒ 必抛错（拒绝静默回落 wasm32）',
+   () => {
+     try { pick({ crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: true }); return false; }
+     catch (e) { return String(e).includes('__octaveLanes'); }
+   }],
+  ['★ __octaveLanes 含已退役名 w64 ⇒ 必抛错',
+   () => {
+     try { pick({ crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: true, __octaveLanes: ['w64'] }); return false; }
+     catch (e) { return String(e).includes('非法或已退役'); }
+   }],
+  ['★ 旧覆盖名 ?lane=w64 ⇒ 必抛错（不再静默忽略）',
+   () => {
+     try { pick({ crossOriginIsolated: false, memory64: true, __octaveLanes: two, location: { search: '?lane=w64' } }); return false; }
+     catch (e) { return String(e).includes('非法或已退役'); }
+   }],
+  ['★ filesFor 传入未知车道 ⇒ 必抛错（拒绝静默回落 FILES.wasm32）',
+   () => {
+     const g = load({ crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: true, __octaveLanes: two });
+     try { g.octaveLaneFiles('bogus'); return false; }
+     catch (e) { return String(e).includes('未知或已退役车道'); }
+   }],
+  ['★ ?lane=wasm64 但站点未部署 wasm64 ⇒ 必抛错',
+   () => {
+     try { pick({ crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: true, __octaveLanes: only32, location: { search: '?lane=wasm64' } }); return false; }
+     catch (e) { return String(e).includes('未在站点清单中部署'); }
+   }],
+  ['★ ?lane=%E0%A4%A 非法 URL 编码 ⇒ 抛带上下文的 Error（非裸 URIError）',
+   () => {
+     try { pick({ crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: true, __octaveLanes: two, location: { search: '?lane=%E0%A4%A' } }); return false; }
+     catch (e) { return String(e).includes('非法的 URL 编码'); }
+   }],
+  ['★ ?lane= 空值 ⇒ 必抛错',
+   () => {
+     try { pick({ crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: true, __octaveLanes: two, location: { search: '?lane=' } }); return false; }
+     catch (e) { return String(e).includes('非法或已退役'); }
+   }],
+  ['★ __octaveLanes 空数组 / 非数组 ⇒ 必抛错',
+   () => {
+     let ok1 = false, ok2 = false;
+     try { pick({ crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: true, __octaveLanes: [] }); }
+     catch (e) { ok1 = String(e).includes('__octaveLanes'); }
+     try { pick({ crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: true, __octaveLanes: 'wasm32' }); }
+     catch (e) { ok2 = String(e).includes('__octaveLanes'); }
+     return ok1 && ok2;
+   }],
+  ['★ probeMemory64 抛错时原因写入 state.why（不静默吞）',
+   () => {
+     const FakeWA = { Memory: function () { throw new Error('m64_disabled_test'); } };
+     const st = pick({ crossOriginIsolated: true, SharedArrayBuffer: SAB, WebAssembly: FakeWA, __octaveLanes: two });
+     return st.lane === 'wasm32' && st.why.includes('m64_disabled_test');
+   }],
+  ['worker 宿主（importScripts 在场）但站点只有 wasm64 ⇒ 必抛错',
+   () => {
+     try { pick({ importScripts: function () {}, crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: true, __octaveLanes: ['wasm64'] }); return false; }
+     catch (e) { return String(e).includes('worker 宿主需要 wasm32'); }
+   }],
+  ['worker 宿主（importScripts 在场）⇒ wasm32',
+   () => pick({ importScripts: function () {}, crossOriginIsolated: true, SharedArrayBuffer: SAB, memory64: true, __octaveLanes: two }).lane === 'wasm32'],
 ];
 
 let pass = 0, fail = 0;
-for (const [name, env, want] of CASES) {
-  let got;
-  try { got = pick(env).lane; } catch (e) { got = 'THREW: ' + String(e).slice(0, 60); }
-  const ok = got === want;
+for (const [name, fn] of CASES) {
+  let ok = false;
+  try { ok = Boolean(fn()); } catch (e) { console.log('  THREW:', e); ok = false; }
   ok ? pass++ : fail++;
-  console.log(`${ok ? 'PASS' : 'fail'} | ${name.padEnd(52)} :: got=${got}`);
+  console.log(`${ok ? 'PASS' : 'fail'} | ${name}`);
 }
 console.log(`=== lane-pick 自检：${pass} PASS / ${fail} FAIL ===`);
 process.exit(fail ? 1 : 0);

@@ -11,7 +11,7 @@ GNU Octave 11.3.0 → WebAssembly 的**全量浏览器运行时**（纯客户端
 浏览器验收套件、带复跑命令的事实台账、每道先证明自己会红的闸门群——
 上游全量 fork/submodule 接入。可交付物 = 双格站点（`base` / `w64` —— `threads` 与 `w64-base` 已删）+
 嵌入接口层（UI 方开工包）。
-统一单主干 = **`master`**（含 `wasm32` / `wasm64std` / `wasm64ip` 三产品，新实验另开分支）。
+统一单主干 = **`master`**（纯净双产品 **`wasm32` / `wasm64`**，均零 Rust FFI；`IllegalPerformance` / `wasm64ip` 与 `wasm64std` / `w64-std` 已于 2026-12-26 消融退役，新实验另开分支）。
 
 ## 地图（真值在哪里）
 
@@ -100,18 +100,16 @@ GNU Octave 11.3.0 → WebAssembly 的**全量浏览器运行时**（纯客户端
    rebuild 可复现：1 条容忍 mismatch + wasm-opt 绿）——
    全部有数字判决，见 HISTORY 与 NOTES。
 
-## 三线模型（2026-10-17 用户点令纠偏，终版）
+## 双线模型（2026-12-26 彻底消融终版：一线一名，零 Rust FFI）
 
-**最终只有三条线**，横跨所有与 Octave-UI 对接的仓库：
+**最终只有两条线**，全仓（`lanes.json`、`plugins.json`、`relink.sh`、`release/products/`、`site/`、`bridge/lane.js`）**一条线只有一个名字**：
 
-| 线 | 产物 | 用户可达性 / 许可 |
+| 唯一名字 | 产物 | 用户可达性 / 许可 |
 |---|---|---|
-| **wasm32** | wasm32 单线程（无 `-pthread`） | **无 COI 要求**（一石二鸟：避开 wasm64 问题 + 免 `SharedArrayBuffer` 门槛）⇒ 任何浏览器 |
-| **wasm64std** | wasm64 **多线程** | **COI + 新浏览器内核**是踏入条件（Safari 一年前已支持 wasm64）。**不存在"单线程 wasm64"产品线** |
-| **wasm64ip** | wasm64 多线程 + Rust 补丁 | **non-free**（维护口径，AGPL-3.0-or-later）；同主干 `master`（`w64` 模式） |
+| **`wasm32`** | wasm32 单线程（无 `-pthread`） | **无 COI 要求**（免 `SharedArrayBuffer` 门槛）⇒ 任何浏览器；AGPL-3.0-or-later |
+| **`wasm64`** | wasm64 **多线程** + mimalloc（零 Rust FFI） | **COI + 新浏览器内核**是踏入条件。**不存在"单线程 wasm64"产品线**；AGPL-3.0-or-later |
 
-**分档的唯二依据 = 用户能否使用 + 是否 non-free。与性能无关**（"极限性能"是构建旋钮，不是分档依据）。
-现役站点只有两格（`base` / `w64`；`threads` 与 `w64-base` 已删除），**单主干 `master` 统一承载三产品**（新实验另开分支，不向站点加格）。
+全部历史别名与退役线（`threads`、`w64-base`、`IllegalPerformance`、`wasm64ip`、`wasm64std`、`w64-std`、`wasm32-final`、`master`、`product`、`base`、`w64`、`w64-threads`）均列入 `dead_lanes`，出现即必红。
 
 ## 分支模型（三线独立，2026-10-07 定稿）
 

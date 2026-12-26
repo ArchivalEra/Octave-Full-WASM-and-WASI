@@ -1,3 +1,5 @@
+# 04 OpenBLAS 实验
+
 **Type:** task
 **Status:** resolved（2026-10-02 夜间批：L4 转正 / L5 翻案不采纳 / L1L2L3 拆票 39）
 **Blocked by:** 01

@@ -1,3 +1,5 @@
+# 06 链接旗标
+
 **Type:** task
 **Status:** resolved（2026-10-02 夜间批：三杠杆零采纳，现役 -O2 即甜点）
 **Blocked by:** 01

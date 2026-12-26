@@ -113,7 +113,7 @@ python3 build/serve-coi.py --dir /mnt/hdd/octave-wasm-build/site --port 8761
 普通的 `python3 -m http.server` 发不出 COI 头，页面会**静默**改成服务 wasm32 车道。
 
 从零构建需要 `o113` 容器（Emscripten 6.0.12 + Octave 分叉）与
-[`build/CLIBS.md`](build/CLIBS.md) 的配方。重链已有树有**唯一入口** ——
+[`history/build/CLIBS.md`](history/build/CLIBS.md) 的配方。重链已有树有**唯一入口** ——
 `bash build/113/relink.sh link product`，它掌管某个模式的全部环境变量，不要手设；
 `bash build/113/relink.sh explain product` 打印配方。
 
@@ -125,12 +125,11 @@ python3 build/serve-coi.py --dir /mnt/hdd/octave-wasm-build/site --port 8761
 | 路径 | 是什么 |
 |---|---|
 | [`STATE.md`](STATE.md) | 活状态 —— 现在什么是真的 |
-| [`maintaince.md`](maintaince.md) | 方向与地图 |
 | [`history/`](history/) | append-only 逐批记录与已结案工单 |
 | [`AGENTS.md`](AGENTS.md) | 在本仓工作者的操作契约 |
 | [`FACTS.json`](FACTS.json) | 实测数字台账；每个键自带复跑命令 |
 | [`build/lanes.json`](build/lanes.json) | 车道知识的唯一产地 |
-| [`build/CLIBS.md`](build/CLIBS.md) | C 库构建配方 |
+| [`history/build/CLIBS.md`](history/build/CLIBS.md) | C 库构建配方（归档） |
 | `build/113/` | 构建配方、闸门、车道脚本、工程笔记 |
 | `bridge/` | 浏览器侧胶水：资产加载器、选档器、worker、页面宿主 |
 | `test/browser/` | 浏览器验收套件 |
@@ -145,20 +144,19 @@ python3 build/serve-coi.py --dir /mnt/hdd/octave-wasm-build/site --port 8761
 ```
 group                           files        bytes
 site/                             228     332.8 MB
-release/                           13     115.7 MB
-build/                            412       2.5 MB
-history/                          120       1.8 MB
+release/                            9      76.8 MB
+build/                            403       2.3 MB
+history/                          147       2.1 MB
 test/                             169       1.1 MB
 zreflect/                          38       1.0 MB
 upstream-patches/                  20     435.1 KB
-bridge/                            20     303.5 KB
-(root)                             16     231.6 KB
+bridge/                            20     301.7 KB
+(root)                             15     218.0 KB
 vendor/                            21     123.5 KB
-reflect-local/                      3      99.1 KB
-docs/                              14      75.0 KB
+reflect-local/                      3     100.9 KB
 .githooks/                          6      56.2 KB
-.scratch/                          10      45.4 KB
-questions/                         13      29.6 KB
+questions/                         16      33.9 KB
+docs/                               6      31.6 KB
 .github/                            6      27.5 KB
 dist/                               2      23.8 KB
 upstream/                          18       4.1 KB
@@ -166,7 +164,7 @@ cabi/                               4       3.4 KB
 embed/                              2       3.2 KB
 wasi/                               2        838 B
 .zcode/                             1        252 B
-(total)                          1138     456.3 MB
+(total)                          1136     417.4 MB
 ```
 
 逐文件清单：`git ls-files` —— 本块是摘要，README 因此保持可读。

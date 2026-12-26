@@ -25,7 +25,9 @@ import sys
 REPO = os.environ.get("GATE_REPO") or os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEFAULT_SPEC = os.path.join(REPO, "build", "plugins.json")
-DEFAULT_SITE = os.environ.get("OCTAVE_WASM_BASE", "/mnt/hdd/octave-wasm-build") + "/site"
+DEFAULT_SITE = (os.path.join(os.environ["OCTAVE_WASM_BASE"], "site")
+                if os.environ.get("OCTAVE_WASM_BASE")
+                else os.path.join(REPO, "site"))
 BUILD_CARD = "octave.build.json"
 LANE_FILES = (BUILD_CARD,)
 
@@ -49,7 +51,9 @@ def check_registry(spec):
     if not isinstance(spec.get("lane_expect"), dict) or not spec["lane_expect"]:
         return "登记表没有 lane_expect（每车道期望缺位 ⇒ R1 无从判）"
     for pl in spec["plugins"]:
-        for f in ("name", "lanes", "declared_label", "probe", "applied"):
+        is_inactive = pl.get("status") in ("archived", "optional") and not pl.get("lanes")
+        req = ("name", "declared_label", "probe", "applied") if is_inactive else ("name", "lanes", "declared_label", "probe", "applied")
+        for f in req:
             if not pl.get(f):
                 return "插件 %r 缺字段 %s（why/probe 必填——没理由的登记没人敢删）" % (pl.get("name"), f)
     return None
@@ -61,7 +65,7 @@ def check_site(spec, site, read_declared=_load_declared):
     base = set(spec.get("declared_base_keys") or [])
     lane_expect = spec.get("lane_expect") or {}
     for lane, expect in sorted(lane_expect.items()):
-        d = site if lane == "base" else os.path.join(site, lane)
+        d = site if lane == "wasm32" else os.path.join(site, lane)
         declared = read_declared(d)
         if declared is None:
             problems.append("%s: 读不到产物身份证（octave.build.json / declared）" % lane)
@@ -101,7 +105,7 @@ def _selftest():
     d = tempfile.mkdtemp()
 
     def lane_dir(root, lane, declared):
-        p = os.path.join(root, "" if lane == "base" else lane)
+        p = os.path.join(root, "" if lane == "wasm32" else lane)
         os.makedirs(p, exist_ok=True)
         json.dump({"declared": declared},
                   open(os.path.join(p, BUILD_CARD), "w"))
@@ -111,14 +115,14 @@ def _selftest():
         return lambda p: files.get(p)
 
     spec = {"declared_base_keys": ["main_module", "fonts"],
-            "lane_expect": {"base": {}, "w64": {"malloc": "mimalloc"}},
-            "plugins": [{"name": "mimalloc", "lanes": ["w64"], "knob": "MALLOC",
+            "lane_expect": {"wasm32": {}, "wasm64": {"malloc": "mimalloc"}},
+            "plugins": [{"name": "mimalloc", "lanes": ["wasm64"], "knob": "MALLOC",
                          "declared_label": {"malloc": "mimalloc"},
                          "probe": "mi_version", "applied": "-sMALLOC"}]}
-    root = lane_dir(os.path.join(d, "s1"), "base", {"main_module": 2, "fonts": []})
-    lane_dir(root, "w64", {"main_module": 2, "fonts": [], "malloc": "mimalloc"})
+    root = lane_dir(os.path.join(d, "s1"), "wasm32", {"main_module": 2, "fonts": []})
+    lane_dir(root, "wasm64", {"main_module": 2, "fonts": [], "malloc": "mimalloc"})
     files1 = {os.path.join(root, BUILD_CARD): {"main_module": 2, "fonts": []},
-              os.path.join(root, "w64", BUILD_CARD): {"main_module": 2, "fonts": [], "malloc": "mimalloc"}}
+              os.path.join(root, "wasm64", BUILD_CARD): {"main_module": 2, "fonts": [], "malloc": "mimalloc"}}
 
     def mkread(files):
         # 注入读取器的契约与 _load_declared 相同：收**目录**，自己拼文件名
@@ -130,17 +134,24 @@ def _selftest():
         ("★ 登记表空 plugins ⇒ 必须报（零值守卫）",
          lambda: check_registry({"plugins": [], "declared_base_keys": ["a"], "lane_expect": {}}) is not None),
         ("★ 插件缺 probe/why ⇒ 必须报（没理由的登记没人敢删）",
-         lambda: check_registry({"plugins": [{"name": "x"}], "declared_base_keys": ["a"], "lane_expect": {"base": {}}}) is not None),
+         lambda: check_registry({"plugins": [{"name": "x"}], "declared_base_keys": ["a"], "lane_expect": {"wasm32": {}}}) is not None),
+        ("archived/optional 插件（lanes=[]）字段齐全 ⇒ 过",
+         lambda: check_registry({"plugins": [{"name": "old", "status": "archived", "lanes": [],
+                                              "declared_label": {"old": True}, "probe": "p", "applied": "a"}],
+                                 "declared_base_keys": ["a"], "lane_expect": {"wasm32": {}}}) is None),
+        ("★ archived/optional 插件缺 name/probe ⇒ 仍必报（不许借 status 绕过校验）",
+         lambda: check_registry({"plugins": [{"status": "optional", "lanes": []}],
+                                 "declared_base_keys": ["a"], "lane_expect": {"wasm32": {}}}) is not None),
         ("R1+R2：登记与产物一致 ⇒ 过",
          lambda: check_site(spec, root, read_declared=mkread(files1)) == []),
         ("★ R1 正向：登记 malloc 但产物没有 ⇒ 必须报（旋钮没生效）",
          lambda: any("旋钮没生效" in x for x in check_site(
              spec, root, read_declared=mkread({**files1,
-             os.path.join(root, "w64", BUILD_CARD): {"main_module": 2, "fonts": []}})))),
+             os.path.join(root, "wasm64", BUILD_CARD): {"main_module": 2, "fonts": []}})))),
         ("★ R2 反向：产物多出未登记键 ⇒ 必须报（链进去了却没登记）",
          lambda: any("未登记" in x for x in check_site(
              spec, root, read_declared=mkread({**files1,
-             os.path.join(root, "w64", BUILD_CARD): {"main_module": 2, "fonts": [], "malloc": "mimalloc", "libm": "sleef"}})))),
+             os.path.join(root, "wasm64", BUILD_CARD): {"main_module": 2, "fonts": [], "malloc": "mimalloc", "libm": "sleef"}})))),
         ("★ R1：产物身份证读不到 ⇒ 必须报（不许当通过）",
          lambda: any("读不到" in x for x in check_site(spec, root, read_declared=mkread({})))),
         ("★ R3 A/B：仅 --allow 轴不同 ⇒ 过（这正是 A/B 该有的形状）",

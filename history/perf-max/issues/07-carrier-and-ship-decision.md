@@ -1,3 +1,5 @@
+# 07 载体与发运决策
+
 **Type:** grilling
 **Status:** resolved（2026-10-02，用户拍板：单王 w64，wasm32 冻结）
 **Blocked by:** 03, 04, 05, 06

@@ -81,10 +81,16 @@ def parse_lane_js(text):
     else:
         out["order"] = re.findall(r"'([^']+)'", m.group(1))
 
-    # 覆盖正则：/[?&]lane=(w64|w64-base|base)(?:&|$)/
     m = re.search(r"/\[\?&\]lane=\(([^)]*)\)", text)
     if not m:
         out["problems"].append("lane.js 里找不到 `?lane=` 覆盖正则")
+    elif m.group(1) == "[^&]*":
+        has_guard = bool(re.search(r"function\s+isValidLane\s*\([^)]*\)\s*\{[^}]*hasOwnProperty\.call\(\s*FILES\s*,", text))
+        has_call = bool(re.search(r"if\s*\(\s*!isValidLane\(", text))
+        if has_guard and has_call:
+            out["override"] = sorted(out["files"].keys())
+        else:
+            out["problems"].append("lane.js 使用 `lane=([^&]*)` 但缺少基于 FILES 的 `isValidLane` 强校验")
     else:
         out["override"] = [x for x in m.group(1).split("|") if x]
     return out
@@ -404,6 +410,10 @@ CASES = [
     # —— 空输入必须报 ——
     ("★ 空声明（没有 site_visible 档）⇒ 必报（零值守卫）",
      lambda: any("零值守卫" in p for p in _rec(decl={"lanes": {}, "precedence": [], "dead_lanes": {}}))),
+    ("★ 反向 R4b：`lane=([^&]*)` 绕过 isValidLane ⇒ 必报（不许弱化成子串检查）",
+     lambda: any("isValidLane" in p for p in parse_lane_js(
+         re.sub(r"/\[\?&\]lane=\([^)]*\)", "/[?&]lane=([^&]*)", _LANEJS_OK)
+         + "\nfunction isValidLane(x) { return true; }")["problems"])),
     ("★ 消费方块整个缺失 ⇒ 必报（不许把「找不到」当对齐）",
      lambda: any("找不到" in p for p in _rec(lanejs="// empty", gen="", purity="", plugins="{}"))),
 ]

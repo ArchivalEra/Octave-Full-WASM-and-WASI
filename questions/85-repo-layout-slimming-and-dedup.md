@@ -8,7 +8,7 @@
         "argv": [
           "test",
           "-L",
-          "site/w64/octave.wasm"
+          "site/wasm64/octave.wasm"
         ]
       },
       {

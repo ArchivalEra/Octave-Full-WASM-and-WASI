@@ -75,7 +75,7 @@ Cross-Origin-Embedder-Policy: require-corp
     `w64_wasm_sha`）：matmul 500² 相对旧 w64（refblas）快 **6.6×**（台账 `w64_ob_matmul500_speedup`），
     （比已删除的 threads 档更快）⇒ **最快交付形态**。R-013 当年测的
     "refblas w64 比 wasm32 慢 1.17–1.72×" 作为**历史**仍成立（i64 指针有代价），只是被
-    OpenBLAS 的收益盖过了；解释器标量循环仍无优化目标（Q4=a，见 `.scratch/perf-max/`）。
+    OpenBLAS 的收益盖过了；解释器标量循环仍无优化目标（Q4=a，见 `history/perf-max/`）。
   · ~~也没有更大的堆~~ ⇒ **2026-10-02 已兑现**：`MAXIMUM_MEMORY=8GB` 进 relink 受管辖模式表
     （`w64`），wasm 内存上限 2 GiB → **8GB**，逐块分配实测存活 **7.45 GiB**
     （台账 `mem_live_ceiling_gib` / `w64_big_heap`）。空载占用**不变**（wasm 初始 128MB 按需增长，

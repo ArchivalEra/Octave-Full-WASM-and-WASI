@@ -42,7 +42,7 @@ build/113/check-pkg-module-table.py --selftest
 build/113/check-ci-bootstrap.sh --selftest
 build/forge-fetch.py --selftest
 build/113/check-einfacht-upgrade.sh --selftest
-build/113/check-one-line-three-products.sh --selftest
+build/113/check-one-line-two-products.sh --selftest
 build/113/var-audit.mjs --selftest
 build/make-release.py --selftest
 build/113/coi-sw-origin-selftest.mjs --selftest

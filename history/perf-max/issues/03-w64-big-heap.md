@@ -1,3 +1,5 @@
+# 03 大堆
+
 **Type:** task
 **Status:** resolved（2026-10-02）
 **Settling:** `test/browser/probe-heap-ceiling.mjs` —— `W64_BIG_HEAP=yes` ⇒ 兑现；`no` ⇒ 未兑现

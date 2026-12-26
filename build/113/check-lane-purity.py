@@ -57,24 +57,23 @@ READOBJ_CANDIDATES = (
 #   base=wasm32 产物、w64=wasm64 多线程产物（w64-base 已死档 2026-10-19）。
 #   **threads（wasm32+atomics 多线程）是畸形档，已删 —— 出现即必红。**
 LANE_EXPECT = {
-    # 产品线（三线）—— 表必须与上面那段权威枚举逐条对应（单源对账器 R6 盯着：
-    # build/113/check-lanes-single-source.py。★ 2026-10-18 补上 IllegalPerformance：
-    # 它一直在 docstring 的枚举里、却不在本表 ⇒ 用它跑纯度检查会被当"陌生名"拒，
-    # 而它是 non-free 线（wasm64 多线程 + Rust 补丁）的合法车道名。
-    "wasm32-final": "wasm32",
-    "master": "wasm64",
-    "IllegalPerformance": "wasm64",
-    # 站点档（展示层；base=wasm32 线产物，w64=wasm64 多线程线产物）
-    "base": "wasm32",
-    "w64": "wasm64",
-    # 旧构建模式名（relink.sh 的产物档）
-    "product": "wasm32",
+    # 一线一名（2026-12-26 彻底消融，与 build/lanes.json 单源对账器 R6/R7 逐条对应）
+    "wasm32": "wasm32",
     "wasm64": "wasm64",
 }
 DEAD_LANES = {
-    "threads": "wasm32+atomics 多线程畸形档（三线裁决 2026-10-17 删除）—— wasm32 永远单线程",
-    "w64-base": "wasm64 单线程'回退格'（2026-10-19 用户点令废除）—— master 线必须 COI+多线程；"
-                "无 COI 唯一线 = wasm32(base)；wasm64 无单线程产品形态",
+    "threads": "wasm32+atomics 多线程畸形档（2026-10-17 删除）—— wasm32 永远单线程",
+    "w64-base": "wasm64 单线程回退格（2026-10-19 删除）—— wasm64 必须 COI+多线程",
+    "IllegalPerformance": "带 Rust sort kernel FFI 的 non-free 线（2026-12-26 退役）",
+    "wasm64ip": "IllegalPerformance 产物别名（2026-12-26 退役）",
+    "wasm64std": "去 FFI 后的冗余过渡名（2026-12-26 并入 wasm64）",
+    "w64-std": "去 FFI 后的冗余构建模式名（2026-12-26 并入 wasm64）",
+    "wasm32-final": "旧分支别名（2026-12-26 统一为 wasm32）",
+    "master": "旧产品线别名（2026-12-26 统一为 wasm64）",
+    "product": "旧构建模式别名（2026-12-26 统一为 wasm32）",
+    "base": "旧站点档别名（2026-12-26 统一为 wasm32）",
+    "w64": "旧站点档/模式别名（2026-12-26 统一为 wasm64）",
+    "w64-threads": "旧 URL 覆盖别名（2026-12-26 统一为 wasm64）",
 }
 
 
@@ -195,51 +194,42 @@ def _selftest():
     ok = []
     # ① 正常不报：三处都同档
     fak = _fake({"host64.wasm": "wasm64", _OCT_A: "wasm64", _OCT_B: "wasm64"})
-    p, _ = check("w64", _HOST64, ["/nope"], arch_of_=fak)
-    # a/b 不在真目录里 ⇒ octs_in 收不到 ⇒ 会触发零值守卫；改用真临时目录
     d = tempfile.mkdtemp(prefix="lane-purity-")
     for n in (_OCT_A, _OCT_B):
         open(os.path.join(d, n), "wb").write(b"\0asm\x01\0\0\0")
-    p, st = check("w64", _HOST64, [d], arch_of_=fak)
+    p, st = check("wasm64", _HOST64, [d], arch_of_=fak)
     ok.append(("正常不报（宿主与 .oct 同档）", p == [] and st.get("oct_total") == 2))
 
-    # ② 该报的必须报：.oct 错档（**反向断言** —— 判据不是恒真）
+    # ② 该报的必须报：.oct 错档（反向断言）
     fak_bad = _fake({"host64.wasm": "wasm64", _OCT_A: "wasm64", _OCT_B: "wasm32"})
-    p, _ = check("w64", _HOST64, [d], arch_of_=fak_bad)
+    p, _ = check("wasm64", _HOST64, [d], arch_of_=fak_bad)
     ok.append(("★ .oct 错档必须报（wasm32 混进 wasm64 车道）",
                any("错档" in x for x in p) and _OCT_B in " ".join(p)))
 
     # ③ 该报的必须报：宿主错档
     fak_h = _fake({"host32.wasm": "wasm32", _OCT_A: "wasm64", _OCT_B: "wasm64"})
-    p, _ = check("w64", "/x/host32.wasm", [d], arch_of_=fak_h)
+    p, _ = check("wasm64", "/x/host32.wasm", [d], arch_of_=fak_h)
     ok.append(("★ 宿主错档必须报", any("宿主架构错档" in x for x in p)))
 
     # ④ 空输入必须报：没给 host
-    p, _ = check("w64", "", [d], arch_of_=fak)
+    p, _ = check("wasm64", "", [d], arch_of_=fak)
     ok.append(("★ 没给 --host ⇒ 必须报（零值守卫）", any("零值守卫" in x for x in p)))
 
     # ⑤ 空输入必须报：.oct 目录空
-    p, _ = check("w64", _HOST64, [tempfile.mkdtemp(prefix="lane-empty-")], arch_of_=fak)
+    p, _ = check("wasm64", _HOST64, [tempfile.mkdtemp(prefix="lane-empty-")], arch_of_=fak)
     ok.append(("★ .oct 集合为空 ⇒ 必须报（零值守卫）", any("零值守卫" in x for x in p)))
 
-    # ⑥c ★ 死档 w64-base（2026-10-19 二次裁决）：任何形态必须**点名**报（与 threads 同待遇）
+    # ⑥ 死档与退役别名必须点名报
     d2 = tempfile.mkdtemp(prefix="lane-fb-")
     open(os.path.join(d2, _OCT_A), "wb").write(b"\0asm\x01\0\0\0")
-    p_dead2, _s3 = check("w64-base", _HOST64, [d2], arch_of_=fak)
-    ok.append(("★ 死档 w64-base 有 .oct ⇒ 仍必点名报（master 线无单线程形态）",
-               any("死档" in x or "畸形" in x for x in p_dead2)))
-    p_dead3, _s4 = check("w64-base", _HOST64, [tempfile.mkdtemp(prefix="lane-empty-")], arch_of_=fak)
+    for dead_name in ("threads", "w64-base", "IllegalPerformance", "w64", "base", "product"):
+        p_dead, _ = check(dead_name, _HOST64, [d2], arch_of_=fak)
+        ok.append(("★ 死档/旧别名 %s ⇒ 必须点名报" % dead_name,
+                   any("死档" in x or "畸形" in x for x in p_dead)))
+    p_dead_empty, _ = check("w64-base", _HOST64, [tempfile.mkdtemp(prefix="lane-empty-")], arch_of_=fak)
     ok.append(("★ 死档 w64-base 目录空 ⇒ 仍必点名报（不以空集逃逸）",
-               any("死档" in x or "畸形" in x for x in p_dead3)))
-    p_prod_none, _st2 = check("w64", "/x/host64.wasm", [tempfile.mkdtemp(prefix="lane-empty-")], arch_of_=fak)
-    ok.append(("★ 产品格 w64 目录空 ⇒ 仍必报（零值守卫不受死档化影响）",
-               any("零值守卫" in x for x in p_prod_none)))
-
-    # ⑥b 死档名必须**点名**报（三线裁决：threads 是被删除的畸形档，不是"陌生名"）
-    p_dead, _s2 = check("threads", "/x/h.wasm", [tempfile.mkdtemp(prefix="lane-empty-")], arch_of_=fak)
-    ok.append(("★ 死档名 threads ⇒ 必须点名畸形档（wasm32 永远单线程）",
-               any("死档" in x or "畸形档" in x for x in p_dead)))
-    # ⑥ 陌生车道名必须报（防止把新车道静默当通过）
+               any("死档" in x or "畸形" in x for x in p_dead_empty)))
+    # ⑦ 陌生车道名必须报
     p, _ = check("bogus-lane", "/x/host64.wasm", [d], arch_of_=fak)
     ok.append(("★ 陌生车道名 ⇒ 必须报", any("未知" in x for x in p)))
 

@@ -1,7 +1,7 @@
 # STATE · Octave-Full-Wasm
 
 > 全部内容由 `zreflect/facts.py --render-doc` 从 `FACTS.json` 与 `zreflect/registry.py` 渲染；历史过程叙述在 `history/`。
-> 运行 `python3 zreflect/next.py` 查看动态摘要；规则见 `AGENTS.md`，方向见 `maintaince.md`。
+> 运行 `python3 zreflect/next.py` 查看动态摘要；规则见 `AGENTS.md`，方向见 `history/docs/maintaince-archive-20261226.md`。
 
 <!-- AUTO:FACTS -->
 > This block is rendered by `zreflect/facts.py --render-doc` from `FACTS.json`; **do not edit by hand** (pre-commit recomputes and `git add`s it).
@@ -139,7 +139,7 @@
 | `v011_sweep_suites` | **99** | 2026-12-26T12:16:12+0800 | `set -o pipefail && grep -oE '合计：[0-9]+ 套' /mnt/hdd/octave-wasm-build/sweep-logs/20261112-073819.sweep.out | grep -oE '[0-9]+'` |
 | `w64_big_heap` | **True** | 2026-12-26T12:16:12+0800 | `python3 -c "import re;print(re.search(r'W64_BIG_HEAP=(yes|no)',open('/mnt/hdd/octave-wasm-build/w64-logs/heap-ceiling.log').read()).group(1)=='yes')"` |
 | `w64_build_recipe_ok` | **ok** | 2026-12-26T12:16:10+0800 | `python3 build/113/witness-build-inputs.py` |
-| `w64_build_tool_match` | **match** | 2026-12-26T12:16:10+0800 | `python3 build/113/witness-build-provenance.py w64` |
+| `w64_build_tool_match` | **match** | 2026-12-26T12:16:10+0800 | `python3 build/113/witness-build-provenance.py wasm64` |
 | `w64_cand_exported_functions` | **751** | 2026-12-26T12:16:10+0800 | `python3 -c "import json;print(json.load(open('/mnt/hdd/octave-wasm-build/w64-artifacts-mimalloc/octave.build.json'))['measured']['exported_functions'])"` |
 | `w64_cand_loop1e6_s` | **0.574** | 2026-12-26T12:16:12+0800 | `python3 -c "import sys;sys.path.insert(0,'reflect-local');import measure_octave as mo;print(mo._bench3_median('/mnt/hdd/octave-wasm-build/w64-logs','bench-mi2-r%d.log','loop 1e6'))"` |
 | `w64_cand_lu800_s` | **0.014** | 2026-12-26T12:16:12+0800 | `python3 -c "import sys;sys.path.insert(0,'reflect-local');import measure_octave as mo;print(mo._bench3_median('/mnt/hdd/octave-wasm-build/w64-logs','bench-mi2-r%d.log','lu 800'))"` |

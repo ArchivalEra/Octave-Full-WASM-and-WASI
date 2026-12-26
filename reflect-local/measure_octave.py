@@ -449,8 +449,8 @@ def _collect_w64_exports_and_witness(facts: dict[str, Any], w64a: str, bjp: str,
     )
     facts["w64_build_tool_match"] = fact(
         "match",
-        cmd="python3 build/113/witness-build-provenance.py w64",
-        source="site/w64/octave.build.json 的 tool.script_sha256 vs build/113/link-web.sh",
+        cmd="python3 build/113/witness-build-provenance.py wasm64",
+        source="site/wasm64/octave.build.json 的 tool.script_sha256 vs build/113/link-web.sh",
         note="贵事实的便宜见证：部署件记录的构建脚本 sha 必须 == 仓库现役脚本。",
     )
 

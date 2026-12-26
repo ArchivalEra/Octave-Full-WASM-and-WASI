@@ -88,16 +88,14 @@
     // 判据 = **选档结果**（`octaveLaneState.lane`，`w64*` ⇒ wasm64），与 `bridge/lane.js` 同源
     // —— 不新增第二处判据。老宿主/测试（不传 lane）⇒ ''（不表态 ⇒ 不拦，向后兼容）。
     function hostArchOf(opts) {
-      try {
-        let lane = '';
-        let st = (typeof window !== 'undefined' && window.octaveLaneState)
-               || (typeof self !== 'undefined' && self.octaveLaneState);
-        if (st && st.lane) lane = st.lane;
-        if (!lane && opts && opts.lane && opts.lane.lane) lane = opts.lane.lane;
-        if (/^w64/.test(lane)) return 'wasm64';   // w64 / w64-base / w64-threads
-        if (lane) return 'wasm32';                // base（wasm32 线 = 单线程）
-        return '';
-      } catch (e) { return ''; }
+      let lane = '';
+      let st = (typeof window !== 'undefined' && window.octaveLaneState)
+             || (typeof self !== 'undefined' && self.octaveLaneState);
+      if (st && st.lane) lane = st.lane;
+      if (!lane && opts && opts.lane && opts.lane.lane) lane = opts.lane.lane;
+      if (!lane) throw errCode('LANE_UNKNOWN', '无法判定宿主车道（octaveLaneState 与 opts.lane 均为空）');
+      if (lane === 'wasm64' || lane === 'wasm32') return lane;
+      throw errCode('LANE_UNKNOWN', '非法或已退役宿主车道：' + JSON.stringify(lane));
     }
 
     function fs() {
@@ -112,12 +110,17 @@
     }
     function withBase(u) { return base + u; }
 
+    function isExistErr(e) {
+      return !!(e && (e.errno === 17 || e.errno === 20 || /EEXIST|File exists/i.test(String(e.message || e))));
+    }
+
     function mkdirp(path) {
       let parts = path.split('/').filter(Boolean);
       let cur = '';
       for (let i = 0; i < parts.length; i++) {
         cur += '/' + parts[i];
-        try { fs().mkdir(cur); } catch (e) { /* 已存在 */ }
+        try { fs().mkdir(cur); }
+        catch (e) { if (!isExistErr(e)) throw e; }
       }
     }
 
@@ -217,7 +220,14 @@
 
     function evalSafe(expr) {
       let M = Msafe();
-      if (M && M.eval_string) { try { M.eval_string(expr); } catch (e) {} }
+      if (!M || !M.eval_string) {
+        throw errCode('ENGINE_NOT_READY', 'evalSafe: Module.eval_string 不可用');
+      }
+      let rc = M.eval_string(expr);
+      if (rc !== 0 && global.console) {
+        console.warn('[assets] eval_string 非零退出（rc=' + rc + '）: ' + expr.slice(0, 120));
+      }
+      return rc;
     }
 
     // ── 能力层装载器（接缝 §5④）──────────────────────────────────────────────
@@ -332,7 +342,8 @@
                     if (aliasDirs.indexOf(ad) < 0) { aliasDirs.push(ad); mkdirp(ad); }
                   }
                   let link = ad + '/' + fn + '.oct';
-                  try { fs().symlink(mount, link); } catch (e) { /* 已存在 */ }
+                  try { fs().symlink(mount, link); }
+                  catch (e) { if (!isExistErr(e)) throw e; }
                 });
                 let dirs = [];
                 if (a.addpath === false) {
@@ -351,9 +362,12 @@
                 //   · 末尾 ⇒ 真实现有就用真的，没有就落桩（两端都对）。
                 aliasDirs.forEach(function (ad) {
                   let M = Msafe();
-                  if (M && M.eval_string) {
-                    try { M.eval_string('addpath("' + ad.replace(/"/g, '\\"') + '", "-end");'); }
-                    catch (e) { /* 失败不致命：桩不可达只影响"未装真实现时的报错质量" */ }
+                  if (!M || !M.eval_string) {
+                    throw errCode('ENGINE_NOT_READY', '无法追加路径 ' + ad + '：eval_string 不可用');
+                  }
+                  let rc = M.eval_string('addpath("' + ad.replace(/"/g, '\\"') + '", "-end");');
+                  if (rc !== 0) {
+                    throw errCode('ADDPATH_FAILED', 'addpath(' + ad + ') 失败：rc=' + rc);
                   }
                 });
                 loaded[name] = { files: 1, addpath: dirs, aliasDirs: aliasDirs };
@@ -387,7 +401,7 @@
               }
               fns.forEach(function (fn) {
                 try { fs().symlink(dir + '/' + file + '.oct', dir + '/' + fn + '.oct'); }
-                catch (e) { /* 已存在 */ }
+                catch (e) { if (!isExistErr(e)) throw e; }
               });
             });
             addPaths([dir]);
@@ -509,7 +523,7 @@
     function toolchainWorker(target, log) {
       if (_tcWorkers[target]) return _tcWorkers[target];
       _tcWorkers[target] = Promise.all([fetchJSON('assets/llvm/manifest.json'),
-                                        fetchJSON('assets/llvm/config.h.json').catch(function () { return null; })])
+                                        fetchJSON('assets/llvm/config.h.json')])
       .then(function (both) {
         let man = both[0], _configMacros = both[1];
         let byName = {};
@@ -541,9 +555,7 @@
             lldWasmUrl: B + 'lld-wasm-only.wasm', lldGlueUrl: B + 'lld-wasm-only.js',
             sysrootTarUrl: B + sysroot, sysrootSha256: byName[sysroot].sha256,
             // ★ Octave 头**按目标档**选（2026-10-19 C2c 真根因）：wasm32 与 wasm64 树的
-            //   octave/mxtypes.h 分叉（mwSize/mwIndex int32 vs int64）—— 用错档头编出的
-            //   .oct 在宿主上索引宽度错位 ⇒ "Invalid resizing operation"。
-            //   缺 wasm64 那份（旧站点）⇒ 回退 wasm32 版并让 worker 打警告（不静默）。
+            //   octave/mxtypes.h 分叉（mwSize/mwIndex int32 vs int64）—— 用错档头会错位，严禁回退。
             octincTarUrl: (target === 'wasm64')
               ? 'assets/octinc/octave-headers.wasm64.tar.gz'
               : 'assets/octinc/octave-headers.tar.gz',
@@ -557,7 +569,7 @@
     function cfgReady() {
       return fetchJSON('assets/llvm/config.h.json').then(function (c) {
         return Object.keys(c || {}).length;
-      }, function () { return 0; });
+      });
     }
 
     // ② headersInto(M, target)：Octave 头进**引擎 FS**（assets/octinc/ 一次拉；
@@ -591,8 +603,7 @@
         .then(function (d) {
           _moduleTables = (d && d.module_table) || {};
           return _moduleTables;
-        })
-        .catch(function () { _moduleTables = {}; return _moduleTables; });
+        });
     }
 
     // ③ workerCompile(worker, files, target, log)：发 compile 请求。
@@ -884,7 +895,7 @@
           pushDiag('[compile] ' + name + ' → ' + target + '（宿主 ' + (hostArch || '?') + ' 档）');
           // ── 取源码 tarball（货架字节，sha 核过）+ 展开成 files 映射
           // ── 前置：forge m 助手（__forge_src_list__ 在那个 bundle；与 install() 同款前置）
-          return API.load(['webio', 'webshell', 'webfile', 'forge']).catch(function () { return null; })
+          return API.load(['webio', 'webshell', 'webfile', 'forge'])
           .then(function () {
           onProgress({ phase: 'src', name: name });
           return fetchBinary(srcTar).then(function (buf) {
@@ -898,18 +909,16 @@
               if (!M || !M.eval_string) throw errCode('ENGINE_NOT_READY', '引擎还没就绪，不能取源');
               let workdir = '/tmp/compile-src/' + name;
               let tarPath = workdir + '.tar.gz';
-              try { M.FS.mkdirTree('/tmp/compile-src'); } catch (e) {}
+              if (!M.FS.analyzePath('/tmp/compile-src').exists) M.FS.mkdirTree('/tmp/compile-src');
               M.FS.writeFile(tarPath, new Uint8Array(buf));
               let rc = M.eval_string("__forge_src_list__('" + tarPath + "', '" + workdir + "')");
               if (rc !== 0) throw errCode('UNPACK_FAILED', '源码解包失败（rc=' + rc + '）：' + (M.last_error_message() || ''));
-              // 读回文件清单（__forge_src_list__ 写 workdir/../.filelist）
-              let listRaw = '';
-              try { listRaw = M.FS.readFile(workdir + '.files', { encoding: 'utf8' }); } catch (e) {}
+              let listRaw = M.FS.readFile(workdir + '.files', { encoding: 'utf8' });
               let srcFiles = {};
               (listRaw || '').split('\n').forEach(function (rel) {
                 rel = rel.trim();
                 if (!rel || !/\.cc$|\.cpp$|\.c$|\.h$/.test(rel)) return;
-                try { srcFiles[rel] = M.FS.readFile(workdir + '/' + rel, { encoding: 'utf8' }); } catch (e) {}
+                srcFiles[rel] = M.FS.readFile(workdir + '/' + rel, { encoding: 'utf8' });
               });
               if (!Object.keys(srcFiles).length) {
                 return { state: 'm-only', name: name,
@@ -1124,7 +1133,7 @@
           //   webfile  —— **无 shell 的 copyfile/movefile**（核心 copyfile 在本构建里会去
           //                fork `cp -r`，无 shell ⇒ 必失败；这是本批实测踩到的坑）
           //   forge    —— 安装助手 __forge_install__.m（本仓 build/forge/）
-          return API.load(['webio', 'webshell', 'webfile', 'forge']).catch(function () { return null; })
+          return API.load(['webio', 'webshell', 'webfile', 'forge'])
             .then(function () { return plan.reduce(function (chain, p) {
               return chain.then(function (acc) {
                 let key = (p.form === 'tree' ? 'layer:' : 'forge:') + p.name;
@@ -1165,10 +1174,12 @@
                     if (rc !== 0) throw errCode('UNPACK_FAILED', '__forge_install__ 失败（rc=' + rc + '）：'
                                                   + (M.last_error_message() || ''));
                     addPaths([pkgdir]);
-                    // 让核心 pkg 数据库重扫（否则 `pkg list` 看不见新包 —— pkgfix 的既有机制）
-                    try {
-                      M.eval_string("if (exist('__pkgfix_sync_db__')) try; __pkgfix_sync_db__ (); catch; end; end");
-                    } catch (e) { /* 数据库重扫失败不致命：包已经装上了 */ }
+                    // 让核心 pkg 数据库重扫（否则 `pkg list` 看不见新包）
+                    let syncRc = M.eval_string("if (exist('__pkgfix_sync_db__')) __pkgfix_sync_db__ (); end");
+                    if (syncRc !== 0) {
+                      throw errCode('PKG_SYNC_FAILED', '__pkgfix_sync_db__ 失败（rc=' + syncRc + '）：'
+                                    + (M.last_error_message() || ''));
+                    }
                     loaded[key] = { files: 0, addpath: [pkgdir], forge: p };
                     delete installError[p.name];   // T4：成功就要**清掉**旧失败（否则重试成功仍报错）
                     onProgress({ phase: 'installed', name: p.name });
@@ -1220,6 +1231,12 @@
           //   状态映射口径：取字失败类 = failed（可重试的 fetch 失败，UI 可提示重试；
           //   cannot-know 只保留给"连目录都读不到"——那是唯一真正"无从判断"的态）。
           let _byCode = { ARCH_MISMATCH:        ['failed',      'arch-mismatch'],
+                          LANE_UNKNOWN:         ['failed',      'lane-unknown'],
+                          ADDPATH_FAILED:       ['failed',      'addpath-failed'],
+                          PKG_SYNC_FAILED:      ['failed',      'pkg-sync-failed'],
+                          NOT_INSTALLABLE:      ['failed',      'not-installable'],
+                          LAYER_NOT_IMPLEMENTED:['failed',      'layer-not-implemented'],
+                          FLAVOR_UNAVAILABLE:   ['failed',      'flavor-unavailable'],
                           NOT_IN_ANY_LIST:      ['not-found',   'not-in-any-list'],
                           CATALOG_UNREADABLE:   ['cannot-know', 'catalog-unreadable'],
                           SHA_MISMATCH:         ['failed',      'sha-mismatch'],

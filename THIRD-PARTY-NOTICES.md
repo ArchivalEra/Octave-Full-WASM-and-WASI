@@ -86,7 +86,7 @@ GPLv3/AGPLv3 作品；LGPL 部分以静态链接方式合入，本仓即以 AGPL
 ## 对应源码的获取
 
 AGPL-3.0 第 13 条与 LGPL 对静态链接的要求，都要求向使用者提供对应源码。
-本仓即该源码：构建脚本在 `build/`，第三方源码与拉取方式见 `build/CLIBS.md`、
+本仓即该源码：构建脚本在 `build/`，第三方源码与拉取方式见 `history/build/CLIBS.md`、
 `vendor/MANIFEST.md` 与 `HANDOFF.md`，完整构建可在 `obuild` 容器内复现。
 仓库地址：<https://github.com/ArchivalEra/Octave-Full-Wasm>
 

@@ -1,3 +1,5 @@
+# 02 原生基线
+
 **Type:** task
 **Status:** resolved（2026-10-02）
 **原始 JSON** = `/mnt/hdd/octave-wasm-build/w64-logs/native-baseline.json`

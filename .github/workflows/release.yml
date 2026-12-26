@@ -26,7 +26,7 @@
 #   ③ release 内容 **恰好等于** manifest 内容（多一个 asset 就是不合规；v4 §0）
 #   ④ 许可必须 `AGPL-3.0-or-later` 且**零** `LicenseRef`（2026-11-02 的误标已撤回）
 #   ⑤ 发布后反读：从 GitHub 拉回全部资产 ⇒ 再跑一次 ③④ + 契约校验 + 非 draft
-#   ⑥ 071：manifest.lanes 三条齐（引擎契约身份从**产物**读回；生成面与发布后反读各一次）
+#   ⑥ 071：manifest.lanes 两条齐（引擎契约身份从**产物**读回；生成面与发布后反读各一次）
 #
 # ── 触发
 #   · 只验不发：Actions → release → Run workflow，`publish` 留空（false）
@@ -168,9 +168,9 @@ jobs:
           # ⑥ 071：车道身份声明**从产物读回来**（不只信生成器说它有）。
           #   第一版局部变量覆盖让 manifest.lanes={} 而生成器不报 ⇒ 发布面必须再拦一次。
           declared = man.get("lanes") or {}
-          want = {"wasm32", "wasm64std", "wasm64ip"}
+          want = {"wasm32", "wasm64"}
           got = {v.get("product") for v in declared.values()} if isinstance(declared, dict) else set()
-          if len(declared) != 3 or got != want:
+          if len(declared) != 2 or got != want:
               print("FATAL: 已生成的 manifest.lanes 声明不全（%r）—— "
                     "引擎契约身份不能空发" % sorted(got), file=sys.stderr); bad = 1
           print("判据 ③④⑥ 通过：%d 个 asset，%d 个 entry，%d 条 lane 声明，"
@@ -204,7 +204,7 @@ jobs:
           set -e
           gh release create "$TAG" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Octave-Full-Wasm ${TAG#octave-full-wasm-} — GNU Octave 11.3.0 wasm build (wasm32 / wasm64std / wasm64ip)" \
+            --title "Octave-Full-Wasm ${TAG#octave-full-wasm-} — GNU Octave 11.3.0 wasm build (wasm32 / wasm64)" \
             --notes-file release/RELEASE-NOTES.md \
             out/manifest.json
 
@@ -270,11 +270,11 @@ jobs:
           if n_lr:
               sys.exit('FATAL: 已发布 manifest 仍有 %d 个 LicenseRef' % n_lr)
           declared = man.get('lanes') or {}
-          want = {'wasm32', 'wasm64std', 'wasm64ip'}
+          want = {'wasm32', 'wasm64'}
           got = {v.get('product') for v in declared.values()} if isinstance(declared, dict) else set()
-          if len(declared) != 3 or got != want:
+          if len(declared) != 2 or got != want:
               sys.exit('FATAL: 已发布 manifest.lanes 声明不全（%r）' % sorted(got))
-          print('PASS 判据 ④⑥（反读）schema 3 + 许可全 AGPL + 零 LicenseRef + lanes 三条齐')
+          print('PASS 判据 ④⑥（反读）schema 3 + 许可全 AGPL + 零 LicenseRef + lanes 两条齐')
           PY
 
           python3 /tmp/check-release-v4.py /tmp/vfy/manifest.json --base /tmp/vfy | tail -2

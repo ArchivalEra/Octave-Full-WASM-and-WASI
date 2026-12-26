@@ -57,8 +57,7 @@ BR_MIN_BYTES = 1024 * 1024
 # 三个产物 → (product id, arch, 一句话)。顺序固定：free → free → 带 rust 内核。
 PRODUCTS = [
     ("wasm32", "wasm32", "wasm32 single-thread, zero atomics (no COI required)"),
-    ("wasm64std", "wasm64", "wasm64 + mimalloc, standard (does not link librustsort.a)"),
-    ("wasm64ip", "wasm64", "wasm64 + mimalloc + Rust sort kernel (links librustsort.a)"),
+    ("wasm64", "wasm64", "wasm64 + mimalloc, clean upstream-compatible build (zero Rust FFI)"),
 ]
 # ⚠️ 顺序 = **字母序**（sorted），与内容仓 `make-manifest-v4.py` 的 `sorted(files)` 一致。
 #   为什么在意：契约对 entry 顺序**没有**判据（校验器里零顺序判据），但顺序不同会让
@@ -118,11 +117,14 @@ def lane_identity(problems):
     if not lanes:
         problems.append("⑥ lanes.json 没有 release_identity.lanes（零值守卫：空声明不是通过）")
         return None
-    lines = decl.get("product_lines") or {}
+    lines = decl.get("lanes") or {}
     for name, v in lanes.items():
         if name not in lines:
-            problems.append("⑥ lane %r 不在 product_lines（不造第三个名字）" % name)
+            problems.append("⑥ lane %r 不在 lanes（不造第三个名字）" % name)
         pid = v.get("product")
+        if pid != name or v.get("build_mode") != name or v.get("arch") != name:
+            problems.append("⑥ lane %r 出现第二个名字（product=%r build_mode=%r arch=%r）"
+                            % (name, pid, v.get("build_mode"), v.get("arch")))
         pdir = os.path.join(PRODUCTS_DIR, str(pid))
         if not os.path.isdir(pdir):
             problems.append("⑥ lane %r 的 product %r 不在 release/products/" % (name, pid))
@@ -137,12 +139,12 @@ def lane_identity(problems):
         if v.get("build_mode") != mode:
             problems.append("⑥ %s 声明 build_mode=%r，身份证 build.mode=%r（配方漂移）"
                             % (pid, v.get("build_mode"), mode))
-        if v.get("arch") != ("wasm32" if mode == "product" else "wasm64"):
+        if v.get("arch") != mode:
             problems.append("⑥ %s 声明 arch=%r 与配方不符" % (pid, v.get("arch")))
     want = {p[0] for p in PRODUCTS}
     got = {v.get("product") for v in lanes.values()}
     if got != want:
-        problems.append("⑥ 声明的 product 集 %r ≠ 三产物 %r（多/少都是错）" % (sorted(got), sorted(want)))
+        problems.append("⑥ 声明的 product 集 %r ≠ 双产物 %r（多/少都是错）" % (sorted(got), sorted(want)))
     return {"lanes": lanes, "_decl": decl}
 
 
@@ -275,34 +277,26 @@ def build(out, tag, problems):
     return man
 
 
-# zstd：契约允许它，但本仓的生成器在 CI 上必须**可复现**。没有 pyzstd 就明说缺，
-# 而不是静默退化成只有 identity（那会让"三编码"变成假话）。
+# zstd：统一使用 Python 3.14+ 标准库 compression.zstd（PEP 784）；若运行在旧版 Python
+# 且装有 zstandard 则显式使用之；两者都缺失则明说（绝不静默吞非 ImportError 异常）。
 try:
-    import zstandard as _zstd
+    from compression import zstd as _stdlib_zstd
 
-    _zstd_compress_fn = lambda b: _zstd.ZstdCompressor(level=19).compress(b)
-
-except Exception:                                        # noqa: BLE001
+    _zstd_compress_fn = lambda b: _stdlib_zstd.compress(b, level=19)
+except ImportError:
     try:
-        from compression import zstd as _stdlib_zstd  # Python 3.14+ stdlib (PEP 784)
+        import zstandard as _zstd
 
-        _zstd_compress_fn = lambda b: _stdlib_zstd.compress(b, level=19)
-    except Exception:                                    # noqa: BLE001
+        _zstd_compress_fn = lambda b: _zstd.ZstdCompressor(level=19).compress(b)
+    except ImportError:
         _zstd_compress_fn = None
 
-# br（brotli q11）：收件 065（extra-content，2026-10-30 用户拍板的 release 协议）——
-#   大件 sidecar br q11 比边缘动态 br 省 27.7 个百分点（74.5MB wasm：gzip -9 20.9MB /
-#   br q11 13.05MB）。契约 v4 §3 V9：`codecs[]` 是**开放词表**，"add br/xz without a
-#   schema change"；校验器对 codec 是开放字符串、只对盘逐块核 bytes+sha（不解码）。
-#   ⇒ br 作为第四个 codec 是**契约内形状**，不是自创。identity 恒末位（V4 不变）。
-#   成本：q11 压 74.5MB 要 ~148s ⇒ 只在 release 生成时做一次（release 资产不可变，
-#   发布即缓存；workflow 每次 dry-run 会重压，可接受 —— 产物以 sha 钉死）。
+# br（brotli q11）：契约 v4 §3 V9 开放词表；只捕 ImportError，不吞其它异常。
 try:
     import brotli as _brotli
 
     _br_compress_fn = lambda b: _brotli.compress(b, quality=11, lgwin=24)
-
-except Exception:                                        # noqa: BLE001
+except ImportError:
     _br_compress_fn = None
 
 
@@ -365,12 +359,12 @@ def selftest():
     try:
         for label, mutate, expect in (
             ("造第三个 lane 名 ⇒ 必报", lambda d: d["release_identity"]["lanes"].update(
-                {"bogus-lane": {"product": "wasm32", "build_mode": "product", "arch": "wasm32"}}),
+                {"bogus-lane": {"product": "wasm32", "build_mode": "wasm32", "arch": "wasm32"}}),
              "不造第三个名字"),
-            ("product 目录名漂一个字 ⇒ 必报", lambda d: d["release_identity"]["lanes"]["master"].update(
-                {"product": "wasm64stdx"}), "不在 release/products"),
-            ("build_mode 与身份证配方不符 ⇒ 必报", lambda d: d["release_identity"]["lanes"]["master"].update(
-                {"build_mode": "w64"}), "配方漂移"),
+            ("product 目录名漂一个字 ⇒ 必报", lambda d: d["release_identity"]["lanes"]["wasm64"].update(
+                {"product": "wasm64x"}), "第二个名字"),
+            ("build_mode 与身份证配方不符 ⇒ 必报", lambda d: d["release_identity"]["lanes"]["wasm64"].update(
+                {"build_mode": "w64"}), "第二个名字"),
             ("空声明 ⇒ 必报（零值守卫）", lambda d: d["release_identity"].update({"lanes": {}}),
              "零值守卫"),
         ):
@@ -426,9 +420,8 @@ def selftest():
     d3 = tempfile.mkdtemp()
     try:
         mini = os.path.join(d3, "products")
-        for pid, mode, arch in (("wasm32", "product", "wasm32"),
-                                ("wasm64std", "w64-std", "wasm64"),
-                                ("wasm64ip", "w64", "wasm64")):
+        for pid, mode, arch in (("wasm32", "wasm32", "wasm32"),
+                                ("wasm64", "wasm64", "wasm64")):
             p = os.path.join(mini, pid)
             os.makedirs(p, exist_ok=True)
             card = {"verdict": "ok", "build": {"mode": mode},
@@ -448,7 +441,7 @@ def selftest():
             PRODUCTS_DIR = real
         man3 = json.load(open(os.path.join(out3, "manifest.json"), encoding="utf-8"))
         lanes3 = man3.get("lanes") or {}
-        case("★ 071 产物自证：manifest.lanes 三条齐且 product 逐字对上（防投影静默丢）",
+        case("★ 071 产物自证：manifest.lanes 两条齐且 product 逐字对上（防投影静默丢）",
              len(lanes3) == len(PRODUCTS)
              and {v["product"] for v in lanes3.values()} == {p[0] for p in PRODUCTS})
         case("★ 071 产物自证：微型产物无其它判据不成立（本用例不靠红来过）",

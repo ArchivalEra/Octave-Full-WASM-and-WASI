@@ -639,7 +639,7 @@ if [ "${RUST_SORT:-0}" = 1 ]; then
   # 库按车道选：wasm64（memory64，rustc 无 wasm64-emscripten target ⇒
   # nightly build-std 编 wasm64-unknown-unknown）vs wasm32（rustc 直编）。
   case "${BUILD_MODE:-}" in
-    w64) RUST_LIB=/src/deps/rustsort-w64/librustsort.a ;;   # w64-base 已死档（2026-10-19）
+    wasm64) RUST_LIB=/src/deps/rustsort-w64/librustsort.a ;;
     *)            RUST_LIB=/src/deps/rustsort/librustsort.a ;;
   esac
   RUST_FLAGS+=("-Wl,-u,octave_rust_sort_f64" "$RUST_LIB"

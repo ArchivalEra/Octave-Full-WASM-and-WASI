@@ -1,3 +1,5 @@
+# 05 线程数
+
 **Type:** task
 **Status:** resolved（2026-10-02：**NT=4 = 可用甜点 = 现役**；NT=8 性能更快但**打破 dlopen、已回滚**，拆新工单）
 **Blocked by:** 01

@@ -1,6 +1,6 @@
 # Map · w64 极限性能（wayfinder · 2026-10-02 绘制）
 
-> 本仓 wayfinding ops：`docs/agents/issue-tracker.md` 的「Wayfinding operations」。
+> 本仓 wayfinding ops：`history/docs-agents/issue-tracker.md` 的「Wayfinding operations」。
 > 票在 `issues/NN-<slug>.md`；`Status:` 记 open/claimed/resolved；`Blocked by: NN, NN` 表依赖。
 > Frontier = open + 无未结依赖 + 未被认领，票号小者先。
 

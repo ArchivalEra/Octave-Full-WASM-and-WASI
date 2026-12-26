@@ -126,7 +126,7 @@ A plain `python3 -m http.server` cannot send COI headers, and the page then sile
 the wasm32 lane instead.
 
 Building from scratch needs the `o113` container (Emscripten 6.0.12 plus the Octave fork)
-and the recipes in [`build/CLIBS.md`](build/CLIBS.md). Relinking an existing tree goes
+and the recipes in [`history/build/CLIBS.md`](history/build/CLIBS.md). Relinking an existing tree goes
 through one entry point — `bash build/113/relink.sh link product` — which owns every
 environment variable for a mode; do not set them by hand. `bash build/113/relink.sh explain
 product` prints the recipe.
@@ -139,12 +139,11 @@ the interpreter in your own page: [`docs/embed-api.md`](docs/embed-api.md).
 | Path | What |
 |---|---|
 | [`STATE.md`](STATE.md) | Live status — what is true right now |
-| [`maintaince.md`](maintaince.md) | Direction and map |
 | [`history/`](history/) | Append-only per-batch record and resolved tickets |
 | [`AGENTS.md`](AGENTS.md) | Operating rules for agents working here |
 | [`FACTS.json`](FACTS.json) | Measured-numbers ledger; each key carries its re-run command |
 | [`build/lanes.json`](build/lanes.json) | Single source of lane knowledge |
-| [`build/CLIBS.md`](build/CLIBS.md) | C library build recipes |
+| [`history/build/CLIBS.md`](history/build/CLIBS.md) | C library build recipes (archived) |
 | `build/113/` | Build recipes, gates, lane scripts, engineering notes |
 | `bridge/` | Browser-side glue: asset loader, lane selector, worker, page host |
 | `test/browser/` | Browser acceptance suites |
@@ -159,20 +158,19 @@ the interpreter in your own page: [`docs/embed-api.md`](docs/embed-api.md).
 ```
 group                           files        bytes
 site/                             228     332.8 MB
-release/                           13     115.7 MB
-build/                            412       2.5 MB
-history/                          120       1.8 MB
+release/                            9      76.8 MB
+build/                            403       2.3 MB
+history/                          147       2.1 MB
 test/                             169       1.1 MB
 zreflect/                          38       1.0 MB
 upstream-patches/                  20     435.1 KB
-bridge/                            20     303.5 KB
-(root)                             16     231.6 KB
+bridge/                            20     301.7 KB
+(root)                             15     218.0 KB
 vendor/                            21     123.5 KB
-reflect-local/                      3      99.1 KB
-docs/                              14      75.0 KB
+reflect-local/                      3     100.9 KB
 .githooks/                          6      56.2 KB
-.scratch/                          10      45.4 KB
-questions/                         13      29.6 KB
+questions/                         16      33.9 KB
+docs/                               6      31.6 KB
 .github/                            6      27.5 KB
 dist/                               2      23.8 KB
 upstream/                          18       4.1 KB
@@ -180,7 +178,7 @@ cabi/                               4       3.4 KB
 embed/                              2       3.2 KB
 wasi/                               2        838 B
 .zcode/                             1        252 B
-(total)                          1138     456.3 MB
+(total)                          1136     417.4 MB
 ```
 
 Per-file listing: `git ls-files` — this block is a summary so the README stays readable.

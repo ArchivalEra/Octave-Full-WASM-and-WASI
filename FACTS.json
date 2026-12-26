@@ -345,10 +345,10 @@
   },
   "w64_build_tool_match": {
    "value": "match",
-   "source": "site/w64/octave.build.json 的 tool.script_sha256 vs build/113/link-web.sh",
+   "source": "site/wasm64/octave.build.json 的 tool.script_sha256 vs build/113/link-web.sh",
    "measured_at": "2026-12-26T12:16:10+0800",
    "first_seen": "2026-10-03",
-   "cmd": "python3 build/113/witness-build-provenance.py w64",
+   "cmd": "python3 build/113/witness-build-provenance.py wasm64",
    "note": "贵事实的便宜见证：部署件记录的构建脚本 sha 必须 == 仓库现役脚本。"
   },
   "w64_wasm_sha": {

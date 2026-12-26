@@ -59,7 +59,7 @@
     //    ⇒ 捕获成值会让 `?worker=1&base=...` 静默失效（读的是空前缀）。传函数即活取。
     let baseOf = (typeof opts.base === 'function') ? opts.base : function () { return opts.base || ''; };
     // ★ B6 选档：宿主把 `octaveLanePlan` 传进来；不传 = 基础档（老宿主/老测试不受影响）。
-    let lane = opts.lane || { lane: 'base', dir: '', js: 'octave.js',
+    let lane = opts.lane || { lane: 'wasm32', dir: '', js: 'octave.js',
                               wasm: 'octave.wasm', data: 'octave.data' };
     let base = baseOf();           // 仅用于同步场景（页面宿主是常量）
     let isDefault = opts.isDefault !== false;
@@ -85,8 +85,8 @@
         sharedArrayBuffer: (typeof global.SharedArrayBuffer === 'function'),
       },
       lane: { chosen: lane.lane, dir: lane.dir || '', js: lane.js,
-              threads: (lane.lane === 'w64' || lane.lane === 'w64-threads'),   // 实测轴：w64 产物是多线程（threads 档已删）
-              wasm64: (lane.lane === 'w64' || lane.lane === 'w64-threads') },   // w64-base 死档 2026-10-19
+              threads: (lane.lane === 'wasm64'),
+              wasm64: (lane.lane === 'wasm64') },
       sharedMemory: null,      // 实例化后填（见 instantiateWasm 的 .then）
       artifact: null,     // 由 octave.build.json 填充（读不到就是 null，绝不因此报错）
     };
@@ -373,7 +373,7 @@
               || (typeof window !== 'undefined' && window.octaveLaneState && window.octaveLaneState.lane)
               || (typeof self !== 'undefined' && self.octaveLaneState && self.octaveLaneState.lane)
               || '';
-            let isW64 = (lane === 'w64' || lane === 'w64-threads');   // w64-base 死档 2026-10-19
+            let isW64 = (lane === 'wasm64');
             let arg = (isW64 && typeof p !== 'bigint') ? BigInt(p) : p;
             return __evalWaitPromised(arg).finally(function () { Module._free(p); });
           };
@@ -622,20 +622,32 @@
         //   挂在 onReady 之后异步 ⇒ 探针那一刻 MEMFS 还空 ⇒ 假红 3 条。
         //   实测：ready 后立即探 = MISSING；等 12 s 再探 = FOUND。
         //   ⇒ **桥的 `.m` 可见性属于"就绪"定义**；引擎 boot + serve 仍在后台（`.ready`）。
-        //   站点没供 omc/bridge/ ⇒ 合法形状（`.memfs` reject），这里 swallow，不致命。
+        //   仅在显式开启（__octaveOmcEnabled / opts.omc / ?omc=1）时装配；失败直接抛错。
+        let omcEnabled = global.__octaveOmcEnabled === true
+          || opts.omc === true
+          || (typeof global.location === 'object' && global.location
+              && typeof global.location.search === 'string'
+              && /[?&]omc=1(?:&|$)/.test(global.location.search));
+        if (!omcEnabled) return null;
         let ob = global.OctaveOmcBridge;
-        if (!ob || !ob.ensure) return null;
+        if (!ob || !ob.ensure) {
+          throw new Error('[omc-bridge] 已显式启用 OMC 桥接，但 OctaveOmcBridge 不可用');
+        }
         ob.ensure({ core: { module: Module }, base: baseOf() });
-        let memfsP = ob.memfs;
-        return (memfsP ? Promise.resolve(memfsP) : Promise.resolve(null))
-          .catch(function (e) {
-            warn('[omc-bridge] MEMFS 装配未完成（不致命）: ' + (e && e.message || e));
-            return null;
-          });
+        return Promise.resolve(ob.memfs).catch(function (e) {
+          let err = new Error('[omc-bridge] 显式启用 OMC 桥接，但 MEMFS 装配失败: ' + (e && e.message || e));
+          err.__omcFatal = true;
+          throw err;
+        });
       }).then(function () {
         st.ready = true;
         host.onReady(null);
       }).catch(function (e) {
+        if (e && e.__omcFatal) {
+          warn(e.message);
+          host.onReady(e);
+          return;
+        }
         warn('[assets] 清单未就绪（无 assets/ 目录时属正常）: ' + e.message);
         st.ready = true;
         host.onReady(e);

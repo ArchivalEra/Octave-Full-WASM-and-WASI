@@ -15,13 +15,78 @@
     },
     {
       "id": "lane_purity",
-      "text": "two visible lanes only (base=wasm32, w64=wasm64): retired threads and w64-base lanes must never reappear in site artifacts or scripts",
+      "text": "two canonical lanes only (wasm32 and wasm64): architecture must match host/.oct/site assets and retired aliases must never reappear",
       "steps": [
         {
           "argv": [
             "{python}",
             "build/113/check-lane-purity.py",
             "--selftest"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "single_name_per_line",
+      "text": "one line has exactly one canonical name (wasm32 or wasm64) across lanes.json, plugins.json, relink.sh, release/products, site/, and bridge/lane.js with zero default Rust FFI",
+      "steps": [
+        {
+          "argv": [
+            "{python}",
+            "build/113/check-lanes-single-source.py"
+          ]
+        },
+        {
+          "argv": [
+            "{python}",
+            "build/113/check-lanes-single-source.py",
+            "--selftest"
+          ]
+        },
+        {
+          "argv": [
+            "bash",
+            "build/113/check-one-line-two-products.sh"
+          ]
+        },
+        {
+          "argv": [
+            "bash",
+            "build/113/check-one-line-two-products.sh",
+            "--selftest"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "zero_silent_fallback",
+      "text": "no silent fallback in lane selection: invalid/missing __octaveLanes, unknown/retired ?lane=, unknown filesFor(), undeployed lanes, and unrunnable environments must throw loudly",
+      "steps": [
+        {
+          "argv": [
+            "node",
+            "build/113/lane-pick-selftest.mjs"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plugin_registry_clean",
+      "text": "plugin registry keys match wasm32/wasm64 only, inactive entries stay explicitly marked archived/optional, and site/ matches declared plugins",
+      "steps": [
+        {
+          "argv": [
+            "{python}",
+            "build/113/plugin-check.py",
+            "--selftest"
+          ]
+        },
+        {
+          "argv": [
+            "{python}",
+            "build/113/plugin-check.py",
+            "--site",
+            "site"
           ]
         }
       ]

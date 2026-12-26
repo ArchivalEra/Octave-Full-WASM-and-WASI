@@ -1,3 +1,5 @@
+# 01 OpenBLAS 杠杆清单
+
 **Type:** research
 **Status:** resolved
 **Settling:** 本票的交付物即结算件 —— 杠杆清单 v1 落在本票 Answer（每条带复跑命令）；完整版 `/mnt/hdd/octave-wasm-build/w64-logs/research-openblas-levers.md`

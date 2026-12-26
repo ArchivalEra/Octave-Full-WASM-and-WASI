@@ -61,19 +61,17 @@
   // ★ 为什么读清单位置而不硬编码 12 个名字：OM 改桥就得改清单，硬编码会漂。
   async function assembleMemfs(M, base) {
     let murl = (base || '') + BRIDGE_DIR + '/manifest.json';
-    let manifest;
-    try {
-      let mr = await fetch(murl);
-      if (!mr.ok) {
-        // 站点没供 omc/bridge/ ⇒ 合法形状（这个站点没有 omc 能力层），不是错误
-        setState(STATE.NO_SITE_BYTES, murl + ' → HTTP ' + mr.status);
-        return false;
-      }
-      manifest = await mr.json();
-    } catch (e) {
-      setState(STATE.NO_SITE_BYTES, String(e && e.message || e));
+    let mr = await fetch(murl);
+    if (mr.status === 404) {
+      setState(STATE.NO_SITE_BYTES, murl + ' → HTTP 404');
       return false;
     }
+    if (!mr.ok) {
+      let msg = murl + ' → HTTP ' + mr.status;
+      setState(STATE.BRIDGE_NOT_ASSEMBLED, msg);
+      throw new Error(msg);
+    }
+    let manifest = await mr.json();
     let entries = (manifest && manifest.entries) || [];
     if (!entries.length) {
       setState(STATE.BRIDGE_NOT_ASSEMBLED, '清单 entries 为空（零值守卫）');
@@ -83,7 +81,10 @@
     setState(STATE.ASSEMBLING, entries.length + ' 件');
     try {
       // 同步 FS API 挂在活跃 Octave 实例上（M.FS）；mkdir 幂等
-      try { M.FS.mkdir(MEMFS_DIR); } catch (e) { /* 已存在 */ }
+      try { M.FS.mkdir(MEMFS_DIR); }
+      catch (e) {
+        if (!(e && (e.errno === 17 || e.errno === 20 || /EEXIST|File exists/i.test(String(e.message || e))))) throw e;
+      }
       let written = 0;
       for (let i = 0; i < entries.length; i++) {
         let name = entries[i].file;
@@ -94,11 +95,12 @@
         M.FS.writeFile(MEMFS_DIR + '/' + name, buf);
         written++;
       }
-      M.eval_string("addpath('" + MEMFS_DIR + "');");
+      let addRc = M.eval_string("addpath('" + MEMFS_DIR + "');");
+      if (addRc !== 0) throw new Error("addpath('" + MEMFS_DIR + "') 失败：rc=" + addRc);
       return written;
     } catch (e) {
       setState(STATE.BRIDGE_NOT_ASSEMBLED, String(e && e.message || e));
-      return false;
+      throw e;
     }
   }
 
@@ -117,17 +119,16 @@
     if (g.__omc) return g.__omc;                       // 已 boot（幂等）
     let modUrl = (base || '') + 'omc/OpenModelicaCompiler.js';
 
-    // 站点有没有这份引擎？没有 ⇒ 这个站点没供 omc（合法形状，不是错误）
-    try {
-      let head = await fetch(modUrl, { method: 'HEAD' });
-      if (!head.ok) {
-        setState(STATE.NO_SITE_BYTES, modUrl + ' → HTTP ' + head.status
-                 + '（站点未供 omc 引擎）');
-        return null;
-      }
-    } catch (e) {
-      setState(STATE.NO_SITE_BYTES, String(e && e.message || e));
+    // 站点有没有这份引擎？404 表示未供给；其余 HTTP/网络错误直接抛出。
+    let head = await fetch(modUrl, { method: 'HEAD' });
+    if (head.status === 404) {
+      setState(STATE.NO_SITE_BYTES, modUrl + ' → HTTP 404（站点未供 omc 引擎）');
       return null;
+    }
+    if (!head.ok) {
+      let msg = modUrl + ' → HTTP ' + head.status;
+      setState(STATE.OMC_NOT_READY, msg);
+      throw new Error(msg);
     }
 
     setState(STATE.OMC_NOT_READY, 'boot 中（ESM import）');

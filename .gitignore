@@ -12,7 +12,6 @@
 !.github/workflows/*.yml
 !LICENSE
 !THIRD-PARTY-NOTICES.md
-!maintaince.md
 !STATE.md
 !history/
 !history/*
@@ -20,6 +19,16 @@
 !history/questions/*
 !history/notes/
 !history/notes/*
+!history/build/
+!history/build/*.md
+!history/docs-agents/
+!history/docs-agents/*.md
+!history/docs/
+!history/docs/*.md
+!history/perf-max/
+!history/perf-max/*.md
+!history/perf-max/issues/
+!history/perf-max/issues/*.md
 !AGENTS.md
 !DEPLOY.md
 !PRINCIPLES.md
@@ -72,25 +81,17 @@
 !bridge/embed-wgsl.html
 !build/build-embed-ts.sh
 !build/main.cc
-!build/NOTES.md
 !build/legacy-72/*
-!build/CLIBS.md
-!build/GAPS.md
-!build/GAPS-2.md
-!build/GPT-REVIEW-2.md
-!build/BASELINE-10.3.md
-!build/BASELINE-11.3.md
 !build/113/*
 !build/113/check-ci-bootstrap.sh
 !build/113/check-rust-toolchain.py
 !build/113/check-einfacht-upgrade.sh
 !build/113/explain-diff.py
-!build/113/check-one-line-three-products.sh
+!build/113/check-one-line-two-products.sh
 !build/113/coi-sw-origin-selftest.mjs
 !build/113/provision-omc-bridge.sh
 !build/build-inputs.json
 !build/113/patch-openblas-relaxed-fma.py
-!build/BENCH.md
 !build/plotbridge/*
 !build/webaudio/*
 !build/webaudiorec/*
@@ -185,15 +186,10 @@
 
 
 # ── agent 工作流（2026-09-27）──────────────────────────────────────────────
-# `docs/agents/`：tracker 选型 / 三色标签 / 域文档消费规则（技能读这三份）。
 # `questions/`：**悬案台账** —— 承重目录，不是草稿（已从 `.scratch/open-questions/` 迁移）。
-!docs/agents/*
+# 历史文档与旧 agent 说明已归档至 `history/docs-agents/`；已完结的 perf-max 图已归档至 `history/perf-max/`。
 !questions/
 !questions/*
-
-# wayfinder 图「w64 极限性能」（2026-10-02）：map + 票（承重，同悬案台账）
-!.scratch/perf-max/map.md
-!.scratch/perf-max/issues/*
 
 # 工单 12 的第一交付物：真机手测清单（可复跑结算件）
 !docs/manual-test-checklist.md

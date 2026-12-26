@@ -3,8 +3,8 @@
   "knobs_sha256": "baaaf44057f611748f30bd1e447b0a4908749d8912f0b157334501545f5aec9e",
   "local_scripts": {
     "reflect-local/hook.py": "4745dbf4727fcac6633ca93d7d3976174e3f74f3787ac67859dbac0ccd7d8150",
-    "reflect-local/measure_octave.py": "abbfe49ce18004f2f142975f03b643ddb6e14b43e29af1a3c3488b9d56945090",
-    "reflect-local/principles.json": "e4aa53410329b7acae578387ca38cc261ba7f3001275dc1e1d80c6da911fb2e4"
+    "reflect-local/measure_octave.py": "4f0c98cb040c2fa8bfdd8c506ca7a9771b36f6e696577a90a70d10a5755fd9b3",
+    "reflect-local/principles.json": "2cfcb352764770a21164dd646634a77f9c5d3d34c6a50376b0e5e1eb14bf4fb6"
   },
   "lock_core": true,
   "off_gates": [
@@ -23,7 +23,7 @@
   },
   "principles": {
     "no_principles": false,
-    "principles_md_sha256": "dd23564d4eff25daef221f3953141446a792f2cffeb244770a21e65cfd073d26"
+    "principles_md_sha256": "fa7646aae579841006df21da483f5697018b6346e58723e63a605fbc466fb1c8"
   },
   "questions": {
     "questions/12-real-device-manual-pass.md": {
@@ -100,9 +100,27 @@
     },
     "questions/85-repo-layout-slimming-and-dedup.md": {
       "body_sha256": "3cc074ec24728063da7c51ca1d9a951ab47280e0ec5ef756381afa842b33db08",
-      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有未归档或白名单漂移\",\"on_zero\":\"site/w64/ 重复二进制已收归单一权威源且 build/113/、history/notes/、test/ 分层归档完成\",\"steps\":[{\"argv\":[\"test\",\"-L\",\"site/w64/octave.wasm\"]},{\"argv\":[\"test\",\"-d\",\"build/113/probes\"]},{\"argv\":[\"test\",\"-d\",\"history/notes\"]},{\"argv\":[\"test\",\"-d\",\"test/fixtures/archive\"]},{\"argv\":[\"test\",\"-d\",\"test/browser/manual\"]},{\"argv\":[\"python3\",\".githooks/check-whitelist.py\"]}]}",
-      "sha256": "ee2357f5e2450505478a302128db1eaa6ab2bffe5de06704cee4d94c91ec3c88",
+      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有未归档或白名单漂移\",\"on_zero\":\"site/w64/ 重复二进制已收归单一权威源且 build/113/、history/notes/、test/ 分层归档完成\",\"steps\":[{\"argv\":[\"test\",\"-L\",\"site/wasm64/octave.wasm\"]},{\"argv\":[\"test\",\"-d\",\"build/113/probes\"]},{\"argv\":[\"test\",\"-d\",\"history/notes\"]},{\"argv\":[\"test\",\"-d\",\"test/fixtures/archive\"]},{\"argv\":[\"test\",\"-d\",\"test/browser/manual\"]},{\"argv\":[\"python3\",\".githooks/check-whitelist.py\"]}]}",
+      "sha256": "12a3aa30081626c0200b0791cf679c53ecccd5585768d9b6b35dd7950fb16c0d",
       "status": "resolved"
+    },
+    "questions/86-residual-silent-fallbacks-and-release-tests.md": {
+      "body_sha256": "14cce303edc48033b172b5d5eba3de25c1bf5f8cada8e1777e1349448bae128a",
+      "settling": "{\"first_deliverable\":\"清零 bridge/{assets-loader,octave-core,octave-omc-bridge}.js 中剩余静默 catch、补齐 build/make-release.py 编码器缺失负测、清理 relink.sh 与 check-lanes-single-source.py 残余旧别名注释/夹具，并在刷新后的隔离测试站重跑 wasm32/wasm64 浏览器验收（含 accept-full.mjs）\",\"kind\":\"none\"}",
+      "sha256": "e8b1bfcfbceab9e67e3e95c9f1e35fffc0a41773b87d888265ba241aa373d1db",
+      "status": "ready-for-agent"
+    },
+    "questions/87-native-octave-plugin-redesign.md": {
+      "body_sha256": "c8d6ba56fe306ef77f34112768fa867a6d82d3baef06ce86d9ab7c6e69dad409",
+      "settling": "{\"first_deliverable\":\"经维护者确认设计方案后，按原生 Octave pkg 语义重新设计插件与构建/运行期分层，并清除 make-lane-manifest.py 与 stage-oct-by-manifest.py 中的遗留 w64/threads 默认值\",\"kind\":\"none\"}",
+      "sha256": "e4643a27890d5f1e8188dad4d549e9b8ffeb2ad67d0bff41ed93582054ffc8e1",
+      "status": "ready-for-agent"
+    },
+    "questions/88-promote-scripts-wasm64-and-live-8761.md": {
+      "body_sha256": "2a118fcbc554e6161f3b8c49f08654c726ed87a4083e658d8761ea5aa463522f",
+      "settling": "{\"first_deliverable\":\"promote-pages.sh、promote-w64-lane.sh、check-site-parity.sh 全部迁移至 wasm32/wasm64（site/wasm64/），在隔离站完成 PROBES=1 浏览器验收后晋升至 8761 并通过 check-boot/check-deploy-sha/check-site-parity --strict\",\"kind\":\"none\"}",
+      "sha256": "e123176e808a8f0da484ad3cf8ef6274efd1f9f462fbb193e4b96d80f9b91c21",
+      "status": "ready-for-agent"
     }
   },
   "questions_dir": "questions",

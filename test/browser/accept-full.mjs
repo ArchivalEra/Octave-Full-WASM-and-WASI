@@ -114,11 +114,14 @@ const n = await page.evaluate(async () => {
   // ★ B6 双档：夹具本身是 side module（会被 dlopen）⇒ 线程档必须取 `-pthread` 版，
   //   否则 `LinkError: Import #17 "env" "memory"`（实测：线程档首跑这条就是红的）。
   //   站点根的 `dldprobe.oct` 是基础档老件 ⇒ 按档取（同 accept-113-oct 的修法）。
-  const lane = (window.__octaveCaps && window.__octaveCaps.lane
-                && window.__octaveCaps.lane.chosen) || 'base';
-  // w64-base/threads 双死档：w64 系档取 w64/ 夹具，base 取根
-  const cands = (lane === 'w64' || lane === 'w64-threads')
-              ? ['w64/dldprobe.oct', 'dldprobe.oct']
+  const lane = (window.octaveLaneState && window.octaveLaneState.lane)
+            || (window.__octaveCaps && window.__octaveCaps.lane && window.__octaveCaps.lane.chosen)
+            || '';
+  if (lane !== 'wasm32' && lane !== 'wasm64') {
+    throw new Error('accept-full: 未知或缺失宿主车道 ' + JSON.stringify(lane));
+  }
+  const cands = (lane === 'wasm64')
+              ? ['wasm64/dldprobe.oct']
               : ['dldprobe.oct', 'oct/dldprobe.oct'];
   let resp = null;
   for (const u of cands) {

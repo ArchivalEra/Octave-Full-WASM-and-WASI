@@ -55,6 +55,9 @@ const _assetCache = new Map();       // url → ArrayBuffer（wasm）/ string（
 async function loadAsset (url) {
   if (!_assetCache.has(url)) {
     const r = await fetch(url);
+    if (!r.ok) {
+      throw new Error('loadAsset 失败（' + url + '）：HTTP ' + r.status);
+    }
     _assetCache.set(url, url.endsWith('.wasm') ? await r.arrayBuffer() : await r.text());
     const n = url.endsWith('.wasm') ? _assetCache.get(url).byteLength : _assetCache.get(url).length;
     bytesSeen[url.includes('lld') ? 'lld' : 'clang'] += n;
@@ -68,7 +71,12 @@ async function instantiate (glueUrl, wasmUrl, importObject) {
   const wasmBytes = await loadAsset(wasmUrl);
   const wrapped = `${glueText}\nexport default createToolChain;`;
   const blob = URL.createObjectURL(new Blob([wrapped], { type: 'text/javascript' }));
-  const mod = await import(blob);
+  let mod;
+  try {
+    mod = await import(blob);
+  } finally {
+    URL.revokeObjectURL(blob);
+  }
   const factory = mod.default;
   const errs = [];                   // 每个实例自己的 stderr（别跨实例共享，会串）
   const inst = await factory({
@@ -114,7 +122,11 @@ function installFiles (fs, files) {
 // ── ① init：只拉 clang + 本档 sysroot（两件，各自核 sha）────────────────────
 async function init (msg) {
   log('phase 1/3: sysroot');
-  const tarBuf = new Uint8Array(await (await fetch(msg.sysrootTarUrl)).arrayBuffer());
+  const sysRes = await fetch(msg.sysrootTarUrl);
+  if (!sysRes.ok) {
+    throw new Error('sysroot 取不到（' + msg.sysrootTarUrl + '）：HTTP ' + sysRes.status);
+  }
+  const tarBuf = new Uint8Array(await sysRes.arrayBuffer());
   bytesSeen.sysroot += tarBuf.byteLength;
   const got = await sha256Hex(tarBuf);
   if (msg.sysrootSha256 && got !== msg.sysrootSha256) {
@@ -177,11 +189,13 @@ async function freshClang () {
     let n = 0;
     for (const [rel, data] of octincFiles) {
       const clean = rel.replace(/^\.\//, '').replace(/\/+$/, '');
-      if (!clean) continue;
+      if (!clean || clean.endsWith('/')) continue;
       const dst = '/src/octinc/' + clean;
       const dir = dst.slice(0, dst.lastIndexOf('/'));
       if (dir) inst.FS.mkdirTree(dir);
-      try { inst.FS.writeFile(dst, data); n++; } catch (e) { /* 目录项跳过 */ }
+      try { inst.FS.writeFile(dst, data); n++; } catch (e) {
+        throw new Error('octinc writeFile(' + dst + ') 失败：' + (e && e.message));
+      }
     }
     inst.octincCount = n;
   }
@@ -273,7 +287,9 @@ async function compile (msg) {
       clangMod.collected = lastErr = [];
       // config.h 必须与源同目录（源里 #include "./config.h"）——compileWith 会 mkdirTree('/src')
       // 并写 /src/<name>，我们在此之前把 config.h 放进 /src。
-      try { clangMod.FS.mkdirTree('/src'); } catch (e) {}
+      if (!clangMod.FS.analyzePath('/src').exists) {
+        clangMod.FS.mkdirTree('/src');
+      }
       if (configMacros) {
         const lines = Object.keys(configMacros).map((k) => '#define ' + k + ' ' + configMacros[k]);
         clangMod.FS.writeFile('/src/config.h', lines.join('\n'));

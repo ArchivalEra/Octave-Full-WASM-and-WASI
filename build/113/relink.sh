@@ -70,36 +70,25 @@ LANE_SHIM="${LANE_SHIM:-/src/libwork/lane-shim}"
 # ── 产物目录默认值：**目录名 == 模式名** ────────────────────────────────────────
 out_default() {
   case "$1" in
-    product) echo /src/websrc/product ;;
+    wasm32) echo /src/websrc/product ;;
     scalar)  echo /src/websrc/scalar ;;
     m1)      echo /src/websrc/m1 ;;
-    w64)     echo /src/websrc/w64-out ;;              # wasm64 + rust_sort 补丁（non-free）
-    w64-std) echo /src/websrc/w64-std-out ;;          # wasm64 **标准版**（无 rust_sort 补丁，free）
-    # w64-base 已死档（2026-10-19 用户点令）：master 线必须 COI+多线程；
-    # 无 COI 唯一线 = wasm32(base)。出目录的行删除；用该模式名调用会被下面 validate 拦。
+    wasm64)  echo /src/websrc/w64-out ;;              # wasm64 线程档 + mimalloc（默认零 Rust FFI）
+    # w64-base 已死档（2026-10-19 用户点令）；w64-std / IllegalPerformance 已于 2026-12-26 消融退役，
+    # 统一收归纯净双线：product（wasm32）与 w64（wasm64，RUST_SORT 默认 0）。
     *)       echo "" ;;
   esac
 }
 
-modes_list() { echo "product scalar m1 w64 w64-std"; }
-# ★ 2026-11-01（用户点令「去除我们自己补丁的 w64 标准版的配方也得留着」）：
-#   `w64`      = wasm64 + mimalloc + **rust_sort 补丁**（IP 线的产物特征，non-free）
-#   `w64-std`  = wasm64 + mimalloc + **不带 rust_sort 补丁**（标准版，free）
-#
-#   为什么必须有独立名而不是"操作员记得设 RUST_SORT=0"：
-#   本仓早就有这个教训的形状 —— `build-w64-lane.sh:152` 硬调 `relink.sh link w64`，
-#   那**永远**拿到 RUST_SORT=1。标准版若没有名字，出它就只剩"人工 export 一个环境变量"
-#   这一条路，而那种口径既不会被 `explain` 记录、也不会被任何闸门拦。**没名字的配方
-#   就是会丢的配方。**
-#
-#   两者唯一的差别 = RUST_SORT；目录也分开（`w64-out` / `w64-std-out`）——
-#   同名目录会让"标准版覆盖掉补丁版"，那是不可逆的误覆盖。
+modes_list() { echo "wasm32 scalar m1 wasm64"; }
+# ★ 2026-12-26 消融：退役 IllegalPerformance / wasm64ip 与 w64-std 冗余别名，
+#   只留两个发布模式：`wasm32`（单线程，RUST_SORT=0）与 `wasm64`（多线程 + mimalloc，RUST_SORT=0）。
+#   实验性 RUST_SORT=1 仍可通过显式环境变量触发，不作为默认产品线。
 
-# 基线：结构优先 —— 下一级模式自己的产物在就用它，否则退回表里记录的现存路径。
-pick_baseline() {   # $1=下一级模式 $2=现存路径（表里记录）
-  local below="$1" legacy="$2" p
-  p="$(out_default "$below")/octave.wasm"
-  if [ -f "$p" ]; then echo "$p"; else echo "$legacy"; fi
+# 基线：显式要求目标路径存在，禁止静默回退到旧路径（零 silent fallback）。
+pick_baseline() {   # $1=下一级模式
+  local below="$1"
+  echo "$(out_default "$below")/octave.wasm"
 }
 
 # ── 模式表：**唯一**的真值来源。全部变量都在这里推出来，调用方一个都不许传 ──────────
@@ -109,10 +98,10 @@ mode_table() {      # 输出 KEY=VALUE 行（供 export）
   #   threads（2026-10-17）/ w64-base（2026-10-19）—— 用它们调用要**点名**拒绝，
   #   不是笼统的"未知模式"。
   case "$m" in
-    threads|w64-base)
-      echo "FATAL: 模式 '$m' 是死档（threads：wasm32 不允许多线程；w64-base：master 线必须 COI+多线程，无 COI 唯一线 = wasm32/base）" >&2; exit 2 ;;
+    threads|w64-base|IllegalPerformance|wasm64ip|wasm64std|w64-std|wasm32-final|master|product|base|w64|w64-threads)
+      echo "FATAL: 模式 '$m' 是死档/已退役旧名（一线一名：只允许 wasm32 / wasm64；调试基线 scalar / m1）" >&2; exit 2 ;;
   esac
-  case "$m" in product|scalar|m1|w64|w64-std) ;; *)
+  case "$m" in wasm32|scalar|m1|wasm64) ;; *)
     echo "FATAL: 未知模式 '$m'（可选：$(modes_list)）" >&2; exit 2 ;; esac
 
   # 三模式共有：都是"完整产品形态"的能力面（区别只在 DCE / SIMD 两条轴，
@@ -154,7 +143,7 @@ GLU_A=/src/libwork/glu-webgl${LANE_TAG:-}/lib/libGLU.a
 EOF
       echo "MAXIMUM_MEMORY=2GB"
       ;;
-    scalar|product)
+    scalar|wasm32)
       # ⚠️ 下面几行**必须用 echo**（单引号 heredoc 里 `${LANE_TAG:-}` 不会被展开 ——
       #   写成 `DEPS=/usr/local${LANE_TAG:-}` 结果会原样输出那段字面，实测踩到）。
       cat <<'EOF'
@@ -204,18 +193,16 @@ EOF
       echo "GL4ES_A=/src/libwork/gl4es-src/lib/libGL.a"
       echo "GLU_A=/src/libwork/glu-webgl/lib/libGLU.a"
       echo "MAXIMUM_MEMORY=2GB"
-      if [ "$m" = product ]; then
+      if [ "$m" = wasm32 ]; then
         echo "EXTRA_LDFLAGS=-L/src/deps/lapack-simd/lib"
-        echo "BASELINE_WASM=$(pick_baseline scalar /src/websrc/m2fc-jspb-out/octave.wasm)"
+        echo "BASELINE_WASM=$(pick_baseline scalar)"
       else
-        # scalar = product 去掉 SIMD ⇒ 没有 EXTRA_LDFLAGS；基线是 m1
         echo "EXTRA_LDFLAGS="
-        echo "BASELINE_WASM=$(pick_baseline m1 /src/websrc/out/octave.wasm)"
+        echo "BASELINE_WASM=$(pick_baseline m1)"
       fi
       ;;
-    w64|w64-std|w64-base)
-      # ★ wasm64 车道（2026-09-28，branch `wasm64`）：= threads 的形态 **+ memory64**。
-      #   `w64-std` 与 `w64` 走**完全相同**的参数面 —— 唯一差别在 RUST_SORT（见 mode_table）。
+    wasm64)
+      # ★ wasm64 车道（2026-12-26 消融后唯一 wasm64 模式：多线程 + mimalloc，默认零 Rust FFI）
       #   目标形态见 `build/113/PLAN-wasm64.md` §0（memory64 主路径 + 单线程回退）。
       #   两个**新 prefix**（绝不覆盖现役）：farm `/usr/local-w64` + `/src/deps-w64`，
       #   由 `build-w64-lane.sh` 用 `-pthread -sMEMORY64=1` 的影子重编出来。
@@ -257,7 +244,7 @@ EOF
       echo "MAXIMUM_MEMORY=8GB"
       #   ⚠️ 判据是 `w64*` 而不是 `w64`：w64-std 是同一个架构形态的标准版（也是多线程），
       #     漏了它会给标准版**去掉 -pthread** ⇒ 产物根本不是 w64 线（实测踩到一次）。
-      if [ "$m" = w64 ] || [ "$m" = w64-std ]; then
+      if [ "$m" = wasm64 ]; then
         if [ -n "${E2_OPENBLAS:-}" ]; then
           echo "EXTRA_LDFLAGS=-L$E2_OPENBLAS -L/src/deps-w64/lapack-simd/lib"
         else
@@ -275,7 +262,7 @@ EOF
       #   取基线本身就是错配（wasm32 的导出面当 wasm64 的保活基线）。改为**自档**：
       #   本模式自己的产物目录（out_default w64 = /src/websrc/w64-out）优先，
       #   退回车道治理化产物（LANE_TAG=-6012 那套）。
-      echo "BASELINE_WASM=$(pick_baseline w64 /src/libwork/w64-artifacts/octave.wasm)"
+      echo "BASELINE_WASM=$(pick_baseline wasm64)"
       ;;
   esac
 
@@ -286,7 +273,7 @@ EOF
   #   而且 `exports` 的条数也会比别的模式多一条（自证/对比会莫名其妙地不一致）。
   #   ⚠️ w64-std 也在这个分支里给过 1（它是 w64 的标准版，架构相同）⇒ 必须一起排除，
   #     否则表里出现第二行 MEMORY64=0（实测踩到：漏写 w64-std 时 exports 打了两行 1/0）。
-  case "$m" in w64|w64-std|w64-base) ;; *) echo "MEMORY64=0" ;; esac
+  case "$m" in wasm64) ;; *) echo "MEMORY64=0" ;; esac
 
   # ★ 工单 59（2026-10-04）：**分配器旋钮** —— w64 车道换 mimalloc（工单 57 实测：墙钟 −27%、
   #   pthread 锁 10.3%→0%、体积 +0.2%、数值 79/0 + dldfcn 71/0；也是工单 61 插件系统的
@@ -295,7 +282,7 @@ EOF
   #   `-Wl,--export-if-defined=mi_version`；mimalloc 归档定义 mi_version、dlmalloc 没有
   #   （llvm-nm 实测 T）⇒ strip 过的产物也能从**导出段**量出分配器（身份证 measured.malloc）。
   #   同一变量只出现一行（上面 MEMORY64 的教训：两行 MALLOC 靠"后导出覆盖"是会翻车的形状）。
-  case "$m" in w64|w64-std) echo "MALLOC=mimalloc" ;; *) echo "MALLOC=" ;; esac
+  case "$m" in wasm64) echo "MALLOC=mimalloc" ;; *) echo "MALLOC=" ;; esac
 
   # ★ 工单 63（2026-10-05）：**rust-sort 插件旋钮**（候选③ spike ADOPT 4×；缝 =
   #   Array-base.cc 弱符号 octave_rust_sort_f64，fork f4bf15b）。wasm32 车道
@@ -315,14 +302,13 @@ EOF
   #   就死在这一行）。这正是本仓记过的"两处旗标不对称"（MEMORY64 那次）。
   #   ⇒ 线程轴升格为**模式属性**，link-web.sh 用同一个数组喂**编译与链接两处**。
   case "$m" in
-    w64|w64-std) echo "WITH_THREADS=1"; echo "PTHREAD_POOL_SIZE=4" ;;
-    *)           echo "WITH_THREADS=0"; echo "PTHREAD_POOL_SIZE=" ;;   # wasm32 线永远单线程
+    wasm64) echo "WITH_THREADS=1"; echo "PTHREAD_POOL_SIZE=4" ;;
+    *)   echo "WITH_THREADS=0"; echo "PTHREAD_POOL_SIZE=" ;;   # wasm32 线永远单线程
   esac
 
   case "$m" in
-    w64)      echo "RUST_SORT=${RUST_SORT:-1}" ;;
-    w64-std)  echo "RUST_SORT=${RUST_SORT:-0}" ;;
-    product)  echo "RUST_SORT=${RUST_SORT:-0}" ;;
+    wasm64)   echo "RUST_SORT=${RUST_SORT:-0}" ;;
+    wasm32)   echo "RUST_SORT=${RUST_SORT:-0}" ;;
     *)        echo "RUST_SORT=" ;;
   esac
 
@@ -344,7 +330,7 @@ EOF
 # ── 声明（declared）：模式**承诺**产物里该有什么。由 check-build-manifest.py 逐条核对 ──
 mode_declared() {
   case "$1" in
-    product)
+    wasm32)
       # ★ 工单 63：rust_sort 声明从模式表推出（单一真值来源，同 malloc——explain 的
       #   调用路径上表变量没 export，只能从表读，别从环境读）。
       _rust_decl=""
@@ -365,9 +351,8 @@ EOF
            "FreeMono.otf", "FreeMonoBold.otf", "FreeMonoOblique.otf", "FreeMonoBoldOblique.otf"]}
 EOF
       ;;
-    w64|w64-std)
-      # ★ wasm64 车道：显式声明 wasm64=true，与 wasm32 各档明确区分
-      #   w64-std 走同一段 —— 它唯一的不同是 RUST_SORT（declared 由下面从表推出）。
+    wasm64)
+      # ★ wasm64 车道：显式声明 wasm64=true，与 wasm32 各档明确区分（RUST_SORT 默认 0）
       # ★ E2 钩子（工单 31）：`E2_OPENBLAS` 有值时多声明 `e2_openblas` ⇒ check-build-manifest
       #   把 BLAS 溯源判据从"必须含 -w64"换成"必须指向 E2 目录"。
       _e2=""
@@ -445,9 +430,8 @@ usage() {
   relink.sh rebuild <模式> [--out DIR] [--diag] --yes-rebuild
   relink.sh explain <模式>                             # 打印全部变量（文档生成物）
   relink.sh --list
-模式：product（现役） / scalar（去 SIMD 的对照） / m1（无 DCE，保活基线）
-      w64 / w64-base（wasm64 车道：多线程 + memory64；w64-base = 无 COI 回退格）
-      ★ 三线裁决 2026-10-17：threads（wasm32+atomics）档已删 —— wasm32 线永远是单线程
+模式：wasm32（单线程无 COI） / wasm64（多线程 + mimalloc，COI） / scalar（去 SIMD 对照） / m1（无 DCE 保活基线）
+      全部旧名与死档（threads / w64-base / IllegalPerformance / wasm64ip / wasm64std / w64-std / wasm32-final / master / product / base / w64 / w64-threads）均被拒绝
 EOF
 }
 
@@ -487,11 +471,10 @@ cmd_exports() {
 }
 
 cmd_list() {
-  echo "product  $(out_default product)   现役形态：M2 + JSPI + 字体 + GL + IDBFS + SIMD BLAS"
+  echo "wasm32   $(out_default wasm32)   现役形态：M2 + JSPI + 字体 + GL + IDBFS + SIMD BLAS"
   echo "scalar   $(out_default scalar)    同上但**无 SIMD**（product 的 A/B 对照，也是 product 的保活基线）"
   echo "m1       $(out_default m1)        M1（无 DCE），导出面最全（保活闸门差分基线；scalar 的基线）"
-  echo "w64      $(out_default w64)      wasm64 线程档 + mimalloc + **rust_sort 补丁**（non-free；IP 线产物）"
-  echo "w64-std  $(out_default w64-std)  wasm64 线程档 + mimalloc，**不带 rust_sort 补丁**（标准版，free）"
+  echo "wasm64   $(out_default wasm64)      wasm64 线程档 + mimalloc（默认零 Rust FFI；master 线产物）"
 }
 
 # ★ D1 的**反向断言**（静态、不需要容器）：link-web.sh 读的每个环境变量都必须由模式表推出。
@@ -506,7 +489,7 @@ cmd_selfcheck() {
   while read -r v; do
     [ -n "$v" ] || continue
     case " $LABEL_VARS $LOCAL_VARS " in *" $v "*) continue ;; esac
-    mode_table product | cut -d= -f1 | grep -qx "$v" || {
+    mode_table wasm32 | cut -d= -f1 | grep -qx "$v" || {
       echo "✗ link-web.sh 读了 \$$v，但模式表里没有它 ⇒ 它会停在脚本默认值上（**静默退化**）" >&2
       bad=1; }
   done <<< "$names"
@@ -517,16 +500,16 @@ cmd_selfcheck() {
     [ -n "$v" ] || continue
     grep -qF -- "\${$v:-" "$LINK_WEB" || grep -qF -- "\${$v:+" "$LINK_WEB" || {
       echo "✗ 模式表声明了 \$$v，但 link-web.sh 根本不读它（表在骗人）" >&2; bad=1; }
-  done < <(mode_table product | cut -d= -f1)
+  done < <(mode_table wasm32 | cut -d= -f1)
   # 各模式的变量集合必须完全一致（否则"换模式"会悄悄多/少一个变量）
-  for check_m in scalar m1 w64; do   # w64-base 已死档（2026-10-19），不再对它跑一致性
-    if [ "$(mode_table product | cut -d= -f1 | sort | tr '\n' ' ')" \
+  for check_m in scalar m1 wasm64; do   # w64-base 已死档（2026-10-19），不再对它跑一致性
+    if [ "$(mode_table wasm32 | cut -d= -f1 | sort | tr '\n' ' ')" \
        != "$(mode_table "$check_m" | cut -d= -f1 | sort | tr '\n' ' ')" ]; then
       echo "✗ 模式 product 与 $check_m 推出的变量集合不一致" >&2; bad=1
     fi
   done
   local n
-  n="$(mode_table product | grep -c '=')"
+  n="$(mode_table wasm32 | grep -c '=')"
   if [ "$bad" = "0" ]; then
     echo "✅ relink.sh --selfcheck：模式表覆盖 link-web.sh 读的全部 $((n)) 个变量（标签变量：$LABEL_VARS）"
     return 0
@@ -548,7 +531,7 @@ cmd_link() {
 
   # ★ 工单 29（2026-09-30）：**链之前校验"树配的前缀"与模式一致**。
   #   为什么：产物会把树 configure 时的 --prefix **烘死**进 octave.js（docstrings/doc-cache
-  #   等运行期路径）。一棵树只配一个前缀 ⇒ 在 threads 前缀的树上跑 `link product`，会产出
+  #   等运行期路径）。一棵树只配一个前缀 ⇒ 在 threads 前缀的树上跑 `link wasm32`，会产出
   #   **烘死 threads 路径的 product 产物** ⇒ 上线后 8761 的 help 打不开，而
   #   `verdict=ok`、三条 SHA、"链得过" **全都绿**（工单 28 的同族盲区，实测过）。
   #   判据从**树自己**读（`Makefile` 的 prefix 行），不信任何人的记忆。
@@ -562,7 +545,7 @@ cmd_link() {
     want="$INST_TREE"
   else
     case "$m" in
-      w64|w64-std|w64-base) want=/src/work/octave-install${LANE_TAG:-}-w64 ;;
+      wasm64) want=/src/work/octave-install${LANE_TAG:-}-w64 ;;
       *)                    want=/src/work/octave-install${LANE_TAG:-} ;;
     esac
   fi
@@ -580,7 +563,7 @@ cmd_link() {
   fi
 
   # ★★ w64 的隐形前置（同机制：-pthread ⇒ 全链 atomics ⇒ PATH 影子注入；threads 档已删，机制归 w64）
-  if [ "$m" = w64 ]; then
+  if [ "$m" = wasm64 ]; then
     local shim_w64="${LANE_SHIM_W64:-/src/libwork/lane-shim-w64}"
     if [ -d "$shim_w64" ]; then
       export PATH="$shim_w64:$PATH"
@@ -600,7 +583,7 @@ cmd_link() {
   if [ -n "${BASELINE_WASM:-}" ] && [ ! -f "$BASELINE_WASM" ]; then
     echo "FATAL: 保活基线不存在：$BASELINE_WASM" >&2
     echo "       模式 '$m' 的基线应当是 $(mode_table "$m" | grep '^BASELINE_WASM=' | cut -d= -f2- || true)" >&2
-    echo "       先构建下一级：$( [ "$m" = product ] && echo 'relink.sh link scalar' || echo 'relink.sh link m1' )" >&2
+    echo "       先构建下一级：$( [ "$m" = wasm32 ] && echo 'relink.sh link scalar' || echo 'relink.sh link m1' )" >&2
     exit 2
   fi
   mkdir -p "$out"
@@ -660,7 +643,7 @@ cmd_rebuild() {
   _deps="$(mode_table "$m" | sed -n 's/^DEPS=//p')"
   _droot="$(mode_table "$m" | sed -n 's/^DEPS_ROOT=//p')"
   case "$m" in
-    w64|w64-std|w64-base) _thost=wasm64-unknown-emscripten ;;
+    wasm64) _thost=wasm64-unknown-emscripten ;;
     *)            _thost=wasm32-unknown-emscripten ;;
   esac
   [ -n "$_deps" ] || { echo "FATAL: 模式 $m 的表里没有 DEPS" >&2; exit 2; }
@@ -679,7 +662,7 @@ cmd_rebuild() {
   #   `--shared-memory is disallowed by <tree>.o` —— 一个离根因很远的错。
   #   以前这一步只在**操作员记忆**里（export PATH=…lane-shim…），本单把它搬进入口：
   #   与 cmd_link 同款处置（缺了就**点名** FATAL，不许编到一半才炸）。
-  if [ "$m" = w64 ]; then
+  if [ "$m" = wasm64 ]; then
     local shim="${LANE_SHIM_W64:-/src/libwork/lane-shim-w64}"
     if [ -d "$shim" ]; then
       export PATH="$shim:$PATH"
@@ -707,7 +690,7 @@ cmd_rebuild() {
     #   ⇒ 树 configure 出 --prefix=/src/work/octave-install-w64（无 -6012），
     #   而前缀守卫（link 侧）要 octave-install${LANE_TAG}-w64 ⇒ rebuild 完了 link 仍被拦。
     #   两处必须同一个式子 —— 这正是"追加知识要覆盖全部产地"的又一例。
-    w64|w64-std|w64-base) inst=/src/work/octave-install${LANE_TAG:-}-w64 ;;
+    wasm64) inst=/src/work/octave-install${LANE_TAG:-}-w64 ;;
     *)                    inst=/src/work/octave-install${LANE_TAG:-} ;;
   esac
   echo "   车道 install 前缀：$inst（configure 的 \$2；不传就会烘死 product 路径 —— 工单 28）"
@@ -771,7 +754,7 @@ cmd_rebuild() {
   esac
   # ★ 工单 37：MEMORY64 车道的 glue 必须带 dlsync BigInt 补丁（link-web 在 MEMORY64=1 时
   #   自动打；这里复核一遍，防“换了链路/换了机器”漏打 ⇒ 运行期 dlopen 必崩）。
-  if [ "$m" = w64 ] || [ "$m" = w64-base ]; then
+  if [ "$m" = wasm64 ]; then
     rc=0
     python3 "$HERE/patch-glue-proxy-dlsync-bigint.py" --check "$out/octave.js" >/dev/null 2>&1 || rc=$?
     case "$rc" in
@@ -847,8 +830,8 @@ cmd_selftest() {
   #    ⚠️ 模式里**不能写 `=`**：`explain` 是列对齐打印（`printf '%-20s %s'`），
   #       行里没有等号。第一版就是这么写错的 —— 于是断言"恒失败"，看起来像功能没做（实测踩到）。
   n=$((n + 1))
-  on="$(bash "$0" explain product --diag 2>/dev/null | grep -c 'DIAG_EXPORTS.*openblas_set_num_threads' || true)"
-  off="$(bash "$0" explain product 2>/dev/null | grep -c 'DIAG_EXPORTS.*openblas_set_num_threads' || true)"
+  on="$(bash "$0" explain wasm32 --diag 2>/dev/null | grep -c 'DIAG_EXPORTS.*openblas_set_num_threads' || true)"
+  off="$(bash "$0" explain wasm32 2>/dev/null | grep -c 'DIAG_EXPORTS.*openblas_set_num_threads' || true)"
   if [ "${on:-0}" -ge 1 ] && [ "${off:-0}" -eq 0 ]; then
     echo "PASS | ★ --diag ⇒ explain 打得出来；不带 --diag 时打不出来（修饰可见，且非恒真）"
   else
@@ -860,7 +843,7 @@ cmd_selftest() {
   #    ⚠️ 这条在**宿主**上跑：`LANE_SHIM=/不存在` ⇒ 必须命中"点名 FATAL"那一路。
   #      它证明的是"入口认得这个前置"，不证明容器内的愉快路径（那由每次真链覆盖）。
   n=$((n + 1))
-  msg="$(LANE_SHIM_W64=/nonexistent-w64-shim bash "$0" link w64 --out /tmp/_zr_shim_probe 2>&1 || true)"
+  msg="$(LANE_SHIM_W64=/nonexistent-w64-shim bash "$0" link wasm64 --out /tmp/_zr_shim_probe 2>&1 || true)"
   if printf '%s' "$msg" | grep -q '车道影子'; then
     echo "PASS | ★ 缺车道影子 ⇒ 入口**点名** FATAL（不再靠人的记忆）"
   else
@@ -870,8 +853,8 @@ cmd_selftest() {
   #    实测背景：`explain` 把空值渲染成 `（空）`，我拿它当数据源驱动探针 ⇒
   #    `-Wl,--export-if-defined=（空）`，而 `P5_GLPROBE=（空）` 会让 `[ -n ]` 判真、悄加一个 -D。
   n=$((n + 1))
-  ph="$(bash "$0" exports w64 2>/dev/null | grep -c '（空）' || true)"
-  em="$(bash "$0" exports w64 2>/dev/null | grep -c '^EXPORT_IF_DEFINED=$' || true)"
+  ph="$(bash "$0" exports wasm64 2>/dev/null | grep -c '（空）' || true)"
+  em="$(bash "$0" exports wasm64 2>/dev/null | grep -c '^EXPORT_IF_DEFINED=$' || true)"
   if [ "${ph:-1}" -eq 0 ] && [ "${em:-0}" -ge 1 ]; then
     echo "PASS | ★ exports 机器可读（无占位符；空变量是真空）"
   else
@@ -879,26 +862,26 @@ cmd_selftest() {
   fi
   # ⑥b ★ 工单 26：`rebuild <车道>` 的车道影子前置也必须被点名
   n=$((n + 1))
-  msg="$(LANE_SHIM_W64=/nonexistent-shim bash "$0" rebuild w64 --out /tmp/_zr_rb_probe --yes-rebuild 2>&1 || true)"
+  msg="$(LANE_SHIM_W64=/nonexistent-shim bash "$0" rebuild wasm64 --out /tmp/_zr_rb_probe --yes-rebuild 2>&1 || true)"
   if printf '%s' "$msg" | grep -q '车道影子'; then
-    echo "PASS | ★ rebuild w64 缺车道影子 ⇒ 入口**点名** FATAL（工单 26；threads 档已删，机制归 w64）"
+    echo "PASS | ★ rebuild wasm64 缺车道影子 ⇒ 入口**点名** FATAL（工单 26；threads 档已删，机制归 w64）"
   else
-    echo "fail | rebuild w64 缺影子时没点名（msg=${msg:0:120}）"; bad=1
+    echo "fail | rebuild wasm64 缺影子时没点名（msg=${msg:0:120}）"; bad=1
   fi
   # ⑥c ★ 工单 29：link 之前必须校验"树前缀 vs 模式"
   n=$((n + 1))
   fx="$(mktemp -d)"
   printf 'prefix = /src/work/octave-install-w64\n' > "$fx/Makefile"
-  msg="$(OCT="$fx" bash "$0" link product --out /tmp/_zr_pfx_probe 2>&1 || true)"
+  msg="$(OCT="$fx" bash "$0" link wasm32 --out /tmp/_zr_pfx_probe 2>&1 || true)"
   if printf '%s' "$msg" | grep -q '树的 configure 前缀'; then
-    echo "PASS | ★ link product 撞上 w64 前缀的树 ⇒ 点名 FATAL（工单 29；threads 档已删）"
+    echo "PASS | ★ link wasm32 撞上 w64 前缀的树 ⇒ 点名 FATAL（工单 29；threads 档已删）"
   else
     echo "fail | 树前缀不匹配时没拦（msg=${msg:0:110}）"; bad=1
   fi
   rm -rf "$fx"
   # ⑦ ★ w64 模式的隐形前置必须在入口里被点名（LANE_SHIM_W64）
   n=$((n + 1))
-  msg="$(LANE_SHIM_W64=/nonexistent-w64-shim bash "$0" link w64 --out /tmp/_zr_shim_probe 2>&1 || true)"
+  msg="$(LANE_SHIM_W64=/nonexistent-w64-shim bash "$0" link wasm64 --out /tmp/_zr_shim_probe 2>&1 || true)"
   if printf '%s' "$msg" | grep -q '车道影子'; then
     echo "PASS | ★ w64 缺车道影子 ⇒ 入口**点名** FATAL"
   else
@@ -915,19 +898,19 @@ cmd_selftest() {
   # ⑫ ★ 工单 34：`rebuild` 必须把**车道的 F2C_PREFIX** 打出来（emf77 靠它取 f2c.h；
   #    不跟车道走 ⇒ wasm64 下 Fortran 隐藏长度宽度分叉 ⇒ 模块过不了 wasm-opt 校验）。
   n=$((n + 1))
-  msg="$(bash "$0" rebuild w64 --out /tmp/_zr_rb_f2c 2>&1 || true)"
+  msg="$(bash "$0" rebuild wasm64 --out /tmp/_zr_rb_f2c 2>&1 || true)"
   if printf '%s' "$msg" | grep -q 'F2C_PREFIX=/usr/local-w64'; then
-    echo "PASS | ★ rebuild w64 打出行车 f2c 前缀 F2C_PREFIX=/usr/local-w64"
+    echo "PASS | ★ rebuild wasm64 打出行车 f2c 前缀 F2C_PREFIX=/usr/local-w64"
   else
-    echo "fail | rebuild w64 没打出 F2C_PREFIX（msg=$(printf '%s' "$msg" | tr '\n' ' ' | cut -c1-120)）"; bad=1
+    echo "fail | rebuild wasm64 没打出 F2C_PREFIX（msg=$(printf '%s' "$msg" | tr '\n' ' ' | cut -c1-120)）"; bad=1
   fi
   # ⑪ ★ 工单 32b：`rebuild w64` 的线程开关必须是 **1**（w64 是 memory64+pthread 车道）。
   n=$((n + 1))
-  msg="$(bash "$0" rebuild w64 --out /tmp/_zr_rb_th 2>&1 || true)"
+  msg="$(bash "$0" rebuild wasm64 --out /tmp/_zr_rb_th 2>&1 || true)"
   if printf '%s' "$msg" | grep -q 'WITH_THREADS=1'; then
-    echo "PASS | ★ rebuild w64 的 ① 行是 WITH_THREADS=1（不是 0）"
+    echo "PASS | ★ rebuild wasm64 的 ① 行是 WITH_THREADS=1（不是 0）"
   else
-    echo "fail | rebuild w64 的线程开关不是 1（msg=$(printf '%s' "$msg" | tr '\n' ' ' | cut -c1-120)）"; bad=1
+    echo "fail | rebuild wasm64 的线程开关不是 1（msg=$(printf '%s' "$msg" | tr '\n' ' ' | cut -c1-120)）"; bad=1
   fi
   # ★ 死档断言（2026-10-19 w64-base 废除）：rebuild/link 用它 ⇒ 必须被 FATAL 点名拒
   n=$((n + 1))
@@ -941,142 +924,92 @@ cmd_selftest() {
   #   判据：不真跑构建（`--yes-rebuild` 缺席即拒），但**拒绝之前**必须已经打印这三个值 ——
   #   它们正是 configure 失败那一面墙的根因（实测：不传 DEPS ⇒ Fortran 链接自检失败）。
   n=$((n + 1))
-  msg="$(bash "$0" rebuild w64 --out /tmp/_zr_rb_deps 2>&1 || true)"
+  msg="$(bash "$0" rebuild wasm64 --out /tmp/_zr_rb_deps 2>&1 || true)"
   if printf '%s' "$msg" | grep -q 'DEPS=/usr/local-w64' && printf '%s' "$msg" | grep -q 'wasm64-unknown-emscripten'; then
-    echo "PASS | ★ rebuild w64 从模式表取车道依赖（DEPS/D/TARGET_HOST）"
+    echo "PASS | ★ rebuild wasm64 从模式表取车道依赖（DEPS/D/TARGET_HOST）"
   else
-    echo "fail | rebuild w64 没把车道依赖打出来（msg=$(printf '%s' "$msg" | tr '\n' ' ' | cut -c1-120)）"; bad=1
+    echo "fail | rebuild wasm64 没把车道依赖打出来（msg=$(printf '%s' "$msg" | tr '\n' ' ' | cut -c1-120)）"; bad=1
   fi
   # ⑨ ★ 工单 31：`E2_OPENBLAS` 钩子对 **w64 模式**也要生效，且 LAPACK 回落目录必须是
   #    **deps-w64**（照抄 threads 那条会把 wasm32 的 LAPACK 链进 64 位主模块）。
   n=$((n + 1))
-  ex="$(E2_OPENBLAS=/tmp/_e2probe bash "$0" explain w64 2>/dev/null || true)"
+  ex="$(E2_OPENBLAS=/tmp/_e2probe bash "$0" explain wasm64 2>/dev/null || true)"
   if printf '%s' "$ex" | grep -q -- '-L/tmp/_e2probe' && printf '%s' "$ex" | grep -q -- '-L/src/deps-w64/lapack-simd/lib'; then
-    echo "PASS | ★ explain w64 + E2_OPENBLAS ⇒ EXTRA_LDFLAGS 指 E2 目录、LAPACK 回落 deps-w64"
+    echo "PASS | ★ explain wasm64 + E2_OPENBLAS ⇒ EXTRA_LDFLAGS 指 E2 目录、LAPACK 回落 deps-w64"
   else
     echo "fail | w64 的 E2 钩子没生效或回落目录错（ex=$(printf '%s' "$ex" | grep EXTRA_LDFLAGS | head -1)）"; bad=1
   fi
   # 反向：不给 E2_OPENBLAS 时**不许**出现 e2_openblas 声明（否则判据会换错）
   n=$((n + 1))
-  ex2="$(bash "$0" explain w64 2>/dev/null || true)"
+  ex2="$(bash "$0" explain wasm64 2>/dev/null || true)"
   if printf '%s' "$ex2" | grep -q 'e2_openblas'; then
     echo "fail | 没给 E2_OPENBLAS 却声明了 e2_openblas"; bad=1
   else
     echo "PASS | ★ 不给 E2_OPENBLAS ⇒ 不声明 e2_openblas（反向断言）"
   fi
-  # ⑭ ★ 工单 63：rust-sort 旋钮 —— exports product 默认 RUST_SORT=0（未发运态），
+  # ⑭ ★ 工单 63：rust-sort 旋钮 —— exports wasm32 默认 RUST_SORT=0（未发运态），
   #    env RUST_SORT=1 透传 1；w64 硬空（rustc 无 wasm64 std）。declared 跟表走。
   n=$((n + 1))
-  rp="$(bash "$0" exports product 2>/dev/null | grep -c '^RUST_SORT=0$' || true)"
-  r1="$(RUST_SORT=1 bash "$0" exports product 2>/dev/null | grep -c '^RUST_SORT=1$' || true)"
-  rw="$(bash "$0" exports w64 2>/dev/null | grep -c '^RUST_SORT=1$' || true)"
-  # ★ w64-base 已死档（2026-10-19）：断言改为"用该模式名 ⇒ 必须被 FATAL 拒"，
-  #   与 threads 同待遇（不再断言它的 RUST_SORT 值 —— 那个模式不存在了）。
+  rp="$(bash "$0" exports wasm32 2>/dev/null | grep -c '^RUST_SORT=0$' || true)"
+  r1="$(RUST_SORT=1 bash "$0" exports wasm32 2>/dev/null | grep -c '^RUST_SORT=1$' || true)"
+  rw="$(bash "$0" exports wasm64 2>/dev/null | grep -c '^RUST_SORT=0$' || true)"
+  rw1="$(RUST_SORT=1 bash "$0" exports wasm64 2>/dev/null | grep -c '^RUST_SORT=1$' || true)"
   rb="$(bash "$0" exports w64-base 2>&1 >/dev/null | grep -c '死档' || true)"
-  if [ "${rp:-0}" -eq 1 ] && [ "${r1:-0}" -eq 1 ] && [ "${rw:-0}" -eq 1 ] && [ "${rb:-0}" -eq 1 ]; then
-    echo "PASS | ★ 工单 63：RUST_SORT w64 默认 1（发运）；product 默认 0；w64-base 死档必拒"
+  if [ "${rp:-0}" -eq 1 ] && [ "${r1:-0}" -eq 1 ] && [ "${rw:-0}" -eq 1 ] && [ "${rw1:-0}" -eq 1 ] && [ "${rb:-0}" -eq 1 ]; then
+    echo "PASS | ★ 2026-12-26 消融：RUST_SORT product/w64 均默认 0；显式 env 可覆写；w64-base 死档必拒"
   else
-    echo "fail | rust-sort 旋钮没进模式表（product=$rp env=$r1 w64=$rw w64-base-死档拒=$rb）"; bad=1
+    echo "fail | rust-sort 旋钮默认契约失败（product=$rp env=$r1 w64=$rw w64env=$rw1 w64-base-死档拒=$rb）"; bad=1
   fi
   n=$((n + 1))
-  rd1="$(RUST_SORT=1 bash "$0" explain product 2>/dev/null | grep -c '"rust_sort": "f64-stable"' || true)"
-  rd0="$(bash "$0" explain product 2>/dev/null | grep -c '"rust_sort"' || true)"
+  rd1="$(RUST_SORT=1 bash "$0" explain wasm32 2>/dev/null | grep -c '"rust_sort": "f64-stable"' || true)"
+  rd0="$(bash "$0" explain wasm32 2>/dev/null | grep -c '"rust_sort"' || true)"
   if [ "${rd1:-0}" -ge 1 ] && [ "${rd0:-0}" -eq 0 ]; then
     echo "PASS | ★ 工单 63：RUST_SORT=1 ⇒ declared 含 rust_sort；默认 ⇒ 不声明（反向断言）"
   else
     echo "fail | rust_sort declared 跟表走失败（on=$rd1 off=$rd0）"; bad=1
   fi
-  # ⑮ ★ 2026-11-01（用户点令「标准版配方也得留着」）：**w64-std 必须是独立模式**，
-  #    且它与 w64 的差别**只有** RUST_SORT（架构/分配器/线程全同）。
-  #    为什么要有这三条：新配方若没被判据覆盖，下次谁改了共享分支、谁把 w64-std 的
-  #    -pthread 删掉，都不会有人知道（实测：我第一版就漏了 EXTRA_LDFLAGS 的判据，
-  #    标准版被去掉了 -pthread —— 那产物根本不是 w64 线）。
+  # ⑮ ★ 2026-12-26 消融：w64-std 已退役，必须是未知模式；w64 与 product 均为纯净零 Rust FFI。
   n=$((n + 1))
-  s_rust="$(bash "$0" exports w64-std 2>/dev/null | sed -n 's/^RUST_SORT=//p')"
-  w_rust="$(bash "$0" exports w64 2>/dev/null | sed -n 's/^RUST_SORT=//p')"
-  if [ "$s_rust" = "0" ] && [ "$w_rust" = "1" ]; then
-    echo "PASS | ★ w64-std 默认 RUST_SORT=0（标准版，不链 non-free）；w64 仍默认 1"
+  if bash "$0" exports w64-std >/dev/null 2>&1; then
+    echo "fail | ★ w64-std 仍被识别（已消融退役的冗余别名不应存在）"; bad=1
   else
-    echo "fail | w64-std 的 RUST_SORT 分叉失效（std=$s_rust w64=$w_rust）"; bad=1
+    echo "PASS | ★ w64-std 已退役并被拒"
   fi
   n=$((n + 1))
-  # 架构/分配器/线程三者必须**逐字相同**（用 explain 的完整输出 diff，只允许白名单差异）
-  # ⚠️ 判据演进史（写下来，因为前两版都假红过）：
-  #   ① 第一版用 `diff explain | grep ... ` —— 在 `set -euo pipefail` 管道里，
-  #      `diff` **有差异时本身返回 1** ⇒ 整段自证静默中断（只打到 19 条、连汇总行都不印）。
-  #   ② 第二版改成 awk 白名单过滤 —— 漏了 `w64-out` 裸字面与 `declared` 行 ⇒ d=2 假红。
-  #   ③ 现在这版：**不比 `explain`**（它是列对齐渲染，差异面难枚举），比 `exports`
-  #      的 `KEY=VALUE` 行 —— 排除 `RUST_SORT` 后必须**逐字相同**。
-  #      exports 是机器可读的（自证第六条就钉着这点），一行一个变量，白名单只需一条。
-  _fw="$(mktemp)"; _fs="$(mktemp)"
-  bash "$0" exports w64      > "$_fw" 2>/dev/null || true
-  bash "$0" exports w64-std  > "$_fs" 2>/dev/null || true
-  # ★ 真凶在这里（前两版都没修对）：`set -euo pipefail` 下 **`diff` 有差异时返回 1**，
-  #   而 `d="$(diff … | …)"` 这个**赋值会继承该退出码** ⇒ `set -e` 当场杀掉整个脚本。
-  #   症状极具误导性：自证只打到第 19 条就停、rc=1、**连汇总行都不印**
-  #   ⇒ 看起来像"新用例没过"，实际是脚本崩了。
-  #   修法 = 管道首环节 `|| true`（把这行的退出码归零，计数交给 wc）。
-  d="$( { diff "$_fw" "$_fs" 2>/dev/null || true; } \
-        | awk '/^[<>]/ && !/^[<>] RUST_SORT=/' | wc -l)"
-  rm -f "$_fw" "$_fs"
-  if [ "$d" -eq 0 ]; then
-    echo "PASS | ★ w64-std 与 w64 的 exports 只差 RUST_SORT 一行（架构/分配器/线程逐字相同）"
+  _dw="$(bash "$0" explain wasm64 2>/dev/null | grep -c '\"malloc\": \"mimalloc\"' || true)"
+  _dp="$(bash "$0" explain wasm32 2>/dev/null | grep -c '\"malloc\"' || true)"
+  _drw="$(bash "$0" explain wasm64 2>/dev/null | grep -c '\"rust_sort\"' || true)"
+  if [ "${_dw:-0}" -ge 1 ] && [ "${_dp:-0}" -eq 0 ] && [ "${_drw:-0}" -eq 0 ]; then
+    echo "PASS | ★ declared：w64 有 mimalloc 且无 rust_sort；product 无 malloc"
   else
-    echo "fail | w64-std 与 w64 的 exports 出现非预期差异（$d 行，见下）"
-    diff "$_fw" "$_fs" 2>/dev/null | awk '/^[<>]/' | head -5
-    bad=1
+    echo "fail | declared 与模式表分叉（w64_malloc=$_dw product_malloc=$_dp w64_rust=$_drw）"; bad=1
   fi
   n=$((n + 1))
-  # ★ 2026-11-02（w64-std 首次构建 RC=3 的真因）：**declared 的 malloc 必须跟表走**，
-  #   不许靠 `case "$m" in w64)` 白名单 —— 白名单漏了新模式 ⇒ 产物导出 mi_version 而
-  #   declared 没有 malloc ⇒ 出厂核对 verdict=rejected（链接明明成功）。
-  #   判据：MALLOC=mimalloc 的模式，declared 里就必须有 "malloc": "mimalloc"。
-  _ds="$(bash "$0" explain w64-std 2>/dev/null | grep -c '\"malloc\": \"mimalloc\"' || true)"
-  _dw="$(bash "$0" explain w64 2>/dev/null | grep -c '\"malloc\": \"mimalloc\"' || true)"
-  _dp="$(bash "$0" explain product 2>/dev/null | grep -c '\"malloc\"' || true)"
-  if [ "${_ds:-0}" -ge 1 ] && [ "${_dw:-0}" -ge 1 ] && [ "${_dp:-0}" -eq 0 ]; then
-    echo "PASS | ★ declared 的 malloc 跟模式表走（w64/w64-std 有、product 无）"
-  else
-    echo "fail | malloc 声明与模式表分叉（std=$_ds w64=$_dw product=$_dp）"; bad=1
-  fi
-  n=$((n + 1))
-  # ★ 2026-11-02（用户点令：「32 版一定是完全去除线程化的，这条线保留一切兼容性」）：
-  #   **wasm32 线必须零线程痕迹** —— 判据三件事全都要成立：
-  #     ① WITH_THREADS=0；② PTHREAD_POOL_SIZE 为空；③ GL 归档指**不带 tag**的 wasm32 那份
-  #        （`gl4es-src` 实测 69/69 成员不带 atomics；`-6012` 那套是给线程车道建的）。
-  #   任何一条破了 ⇒ wasm32 线失去"无 COI 也能跑"这个存在理由。
-  _wt="$(bash "$0" exports product 2>/dev/null | sed -n 's/^WITH_THREADS=//p')"
-  _ps="$(bash "$0" exports product 2>/dev/null | sed -n 's/^PTHREAD_POOL_SIZE=//p')"
-  _gl="$(bash "$0" exports product 2>/dev/null | sed -n 's/^GL4ES_A=//p')"
-  _glw="$(bash "$0" exports w64-std 2>/dev/null | sed -n 's/^GL4ES_A=//p')"
+  _wt="$(bash "$0" exports wasm32 2>/dev/null | sed -n 's/^WITH_THREADS=//p')"
+  _ps="$(bash "$0" exports wasm32 2>/dev/null | sed -n 's/^PTHREAD_POOL_SIZE=//p')"
+  _gl="$(bash "$0" exports wasm32 2>/dev/null | sed -n 's/^GL4ES_A=//p')"
+  _glw="$(bash "$0" exports wasm64 2>/dev/null | sed -n 's/^GL4ES_A=//p')"
   if [ "$_wt" = "0" ] && [ -z "$_ps" ] && \
      printf '%s' "$_gl" | grep -qv -- '-6012' && printf '%s' "$_glw" | grep -q -- '-w64'; then
     echo "PASS | ★ wasm32 线零线程痕迹（WITH_THREADS=0 / 无池 / GL 不跟 tag）；w64 用 w64 GL"
   else
     echo "fail | wasm32 线混入线程痕迹（WITH_THREADS=$_wt pool=[$_ps] gl=$_gl w64gl=$_glw）"; bad=1
   fi
-  n=$((n + 1))
-  # 反向：把 w64-std 从白名单里摘掉 ⇒ 必须被拒（证明它真的是个"登记过的模式"）
-  if bash "$0" exports w64-std >/dev/null 2>&1; then
-    echo "PASS | ★ w64-std 可被 exports 识别（不是未知模式）"
-  else
-    echo "fail | w64-std 不被识别 —— 配方等于没登记"; bad=1
-  fi
-  # ⑬ ★ 工单 59：分配器旋钮必须**从模式表推出** —— exports w64 有 MALLOC=mimalloc，
+  # ⑬ ★ 工单 59：分配器旋钮必须**从模式表推出** —— exports wasm64 有 MALLOC=mimalloc，
   #    其余模式空（同一变量一行）；且 declared 的 malloc 标签跟表走（w64 有、product 无）。
   n=$((n + 1))
-  w64m="$(bash "$0" exports w64 2>/dev/null | grep -c '^MALLOC=mimalloc$' || true)"
-  pm="$(bash "$0" exports product 2>/dev/null | grep -c '^MALLOC=$' || true)"
+  w64m="$(bash "$0" exports wasm64 2>/dev/null | grep -c '^MALLOC=mimalloc$' || true)"
+  pm="$(bash "$0" exports wasm32 2>/dev/null | grep -c '^MALLOC=$' || true)"
   if [ "${w64m:-0}" -eq 1 ] && [ "${pm:-0}" -eq 1 ]; then
-    echo "PASS | ★ 工单 59：exports w64 ⇒ MALLOC=mimalloc；exports product ⇒ MALLOC=（空）"
+    echo "PASS | ★ 工单 59：exports wasm64 ⇒ MALLOC=mimalloc；exports wasm32 ⇒ MALLOC=（空）"
   else
     echo "fail | 分配器旋钮没进模式表（w64=$w64m product=$pm）"; bad=1
   fi
   n=$((n + 1))
-  wd="$(bash "$0" explain w64 2>/dev/null | grep -c '"malloc": "mimalloc"' || true)"
-  pd="$(bash "$0" explain product 2>/dev/null | grep -c '"malloc"' || true)"
+  wd="$(bash "$0" explain wasm64 2>/dev/null | grep -c '"malloc": "mimalloc"' || true)"
+  pd="$(bash "$0" explain wasm32 2>/dev/null | grep -c '"malloc"' || true)"
   if [ "${wd:-0}" -ge 1 ] && [ "${pd:-0}" -eq 0 ]; then
-    echo "PASS | ★ 工单 59：explain w64 的声明含 malloc=mimalloc；product 不含（双向）"
+    echo "PASS | ★ 工单 59：explain wasm64 的声明含 malloc=mimalloc；product 不含（双向）"
   else
     echo "fail | malloc 声明与模式表分叉（w64=$wd product=$pd）"; bad=1
   fi
@@ -1086,8 +1019,8 @@ cmd_selftest() {
   #    ⚠️ `explain` 是列对齐打印（`%-20s %s`，行里没有 `=`）⇒ 先归一成 `key=value` 再断言。
   n=$((n + 1))
   norm() { awk '{ $1=$1; k=$1; $1=""; sub(/^ +/, ""); print k"="$0 }'; }
-  d1="$(LANE_TAG= bash "$0" explain w64 2>/dev/null | grep -E '^KEEP_LIST |^DEPS |^DEPS_ROOT |^OCT_SCAN_DIRS ' | norm)"
-  d2="$(bash "$0" explain w64 2>/dev/null | grep -E '^KEEP_LIST |^DEPS |^DEPS_ROOT |^OCT_SCAN_DIRS ' | norm)"
+  d1="$(LANE_TAG= bash "$0" explain wasm64 2>/dev/null | grep -E '^KEEP_LIST |^DEPS |^DEPS_ROOT |^OCT_SCAN_DIRS ' | norm)"
+  d2="$(bash "$0" explain wasm64 2>/dev/null | grep -E '^KEEP_LIST |^DEPS |^DEPS_ROOT |^OCT_SCAN_DIRS ' | norm)"
   if [ "$d1" = "$d2" ] && printf '%s\n' "$d2" | grep -q 'KEEP_LIST=/src/libwork/keep-w64.txt' \
      && printf '%s\n' "$d2" | grep -q 'DEPS_ROOT=/src/deps-w64' && printf '%s\n' "$d2" | grep -q 'DEPS=/usr/local-w64'; then
     echo "PASS | ★ LANE_TAG 缺省 ⇒ 五路径 = 现役字面值（逐字节，含 LANE_TAG= 显式空）"
@@ -1095,7 +1028,7 @@ cmd_selftest() {
     echo "fail | LANE_TAG 缺省与旧字面值不一致（表被改坏）"; bad=1
   fi
   n=$((n + 1))
-  t6012="$(LANE_TAG=-6012 bash "$0" explain w64 2>/dev/null | grep -E '^KEEP_LIST |^DEPS |^DEPS_ROOT |^OCT_SCAN_DIRS ' | norm)"
+  t6012="$(LANE_TAG=-6012 bash "$0" explain wasm64 2>/dev/null | grep -E '^KEEP_LIST |^DEPS |^DEPS_ROOT |^OCT_SCAN_DIRS ' | norm)"
   if printf '%s\n' "$t6012" | grep -q 'keep-6012-w64.txt' && printf '%s\n' "$t6012" | grep -q 'deps-6012-w64' \
      && printf '%s\n' "$t6012" | grep -q '/usr/local-6012-w64' && printf '%s\n' "$t6012" | grep -q 'octs-6012-w64'; then
     echo "PASS | ★ LANE_TAG=-6012 ⇒ 五路径全部跟随（keep/scan/deps/farm 一次指对）"
@@ -1103,7 +1036,7 @@ cmd_selftest() {
     echo "fail | LANE_TAG=-6012 有路径没跟随：$t6012"; bad=1
   fi
   n=$((n + 1))
-  msg="$(LANE_TAG=-nonexistent bash "$0" link w64 --out /tmp/_zr_tag_probe 2>&1 || true)"
+  msg="$(LANE_TAG=-nonexistent bash "$0" link wasm64 --out /tmp/_zr_tag_probe 2>&1 || true)"
   if printf '%s' "$msg" | grep -q 'keep-nonexistent-w64.txt 不存在'; then
     echo "PASS | ★ LANE_TAG 指到不存在的车道 ⇒ 入口**点名** FATAL（零值守卫）"
   else
@@ -1125,7 +1058,8 @@ case "$SUB" in
 esac
 
 [ -n "$MODE" ] || { echo "FATAL: 要给一个模式名（$(modes_list)）" >&2; usage >&2; exit 2; }
-case "$MODE" in product|scalar|m1|w64|w64-std|w64-base) ;; *) echo "FATAL: 未知模式 '$MODE'（可选：$(modes_list)）" >&2; exit 2 ;; esac
+case "$MODE" in threads|w64-base|IllegalPerformance|wasm64ip|wasm64std|w64-std|wasm32-final|master|product|base|w64|w64-threads) echo "FATAL: 模式 '$MODE' 是死档/已退役旧名（一线一名：只允许 wasm32 / wasm64）" >&2; exit 2 ;; esac
+case "$MODE" in wasm32|scalar|m1|wasm64) ;; *) echo "FATAL: 未知模式 '$MODE'（可选：$(modes_list)）" >&2; exit 2 ;; esac
 [ -n "$OUT" ] || OUT="$(out_default "$MODE")"
 
 case "$SUB" in

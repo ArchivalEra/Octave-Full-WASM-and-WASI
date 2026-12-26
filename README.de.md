@@ -130,7 +130,7 @@ Ein normales `python3 -m http.server` kann keine COI-Header senden, und die Seit
 dann **still** die wasm32-Linie aus.
 
 Ein Neubau von Grund auf braucht den `o113`-Container (Emscripten 6.0.12 plus den
-Octave-Fork) und die Rezepte in [`build/CLIBS.md`](build/CLIBS.md). Das Neulinken eines
+Octave-Fork) und die Rezepte in [`history/build/CLIBS.md`](history/build/CLIBS.md). Das Neulinken eines
 bestehenden Baums laeuft ueber **einen** Einstiegspunkt — `bash build/113/relink.sh link
 product` — der alle Umgebungsvariablen fuer einen Modus besitzt; nicht von Hand setzen.
 `bash build/113/relink.sh explain product` druckt das Rezept.
@@ -143,12 +143,11 @@ Den Interpreter in eine eigene Seite einbetten: [`docs/embed-api.md`](docs/embed
 | Pfad | Was |
 |---|---|
 | [`STATE.md`](STATE.md) | Live-Status — was jetzt wahr ist |
-| [`maintaince.md`](maintaince.md) | Richtung und Karte |
 | [`history/`](history/) | Append-only-Aufzeichnung pro Charge und geloeste Tickets |
 | [`AGENTS.md`](AGENTS.md) | Betriebsvertrag fuer Mitarbeitende in diesem Repo |
 | [`FACTS.json`](FACTS.json) | Ledger der gemessenen Zahlen; jeder Schluessel traegt seinen Nachfahrbefehl |
 | [`build/lanes.json`](build/lanes.json) | Einzige Quelle des Linienwissens |
-| [`build/CLIBS.md`](build/CLIBS.md) | Build-Rezepte der C-Bibliotheken |
+| [`history/build/CLIBS.md`](history/build/CLIBS.md) | Build-Rezepte der C-Bibliotheken (archiviert) |
 | `build/113/` | Build-Rezepte, Gates, Linien-Skripte, technische Notizen |
 | `bridge/` | Browser-Glue: Asset-Loader, Linienwaehler, Worker, Seiten-Host |
 | `test/browser/` | Browser-Abnahmesuiten |
@@ -163,20 +162,19 @@ Den Interpreter in eine eigene Seite einbetten: [`docs/embed-api.md`](docs/embed
 ```
 group                           files        bytes
 site/                             228     332.8 MB
-release/                           13     115.7 MB
-build/                            412       2.5 MB
-history/                          120       1.8 MB
+release/                            9      76.8 MB
+build/                            403       2.3 MB
+history/                          147       2.1 MB
 test/                             169       1.1 MB
 zreflect/                          38       1.0 MB
 upstream-patches/                  20     435.1 KB
-bridge/                            20     303.5 KB
-(root)                             16     231.6 KB
+bridge/                            20     301.7 KB
+(root)                             15     218.0 KB
 vendor/                            21     123.5 KB
-reflect-local/                      3      99.1 KB
-docs/                              14      75.0 KB
+reflect-local/                      3     100.9 KB
 .githooks/                          6      56.2 KB
-.scratch/                          10      45.4 KB
-questions/                         13      29.6 KB
+questions/                         16      33.9 KB
+docs/                               6      31.6 KB
 .github/                            6      27.5 KB
 dist/                               2      23.8 KB
 upstream/                          18       4.1 KB
@@ -184,7 +182,7 @@ cabi/                               4       3.4 KB
 embed/                              2       3.2 KB
 wasi/                               2        838 B
 .zcode/                             1        252 B
-(total)                          1138     456.3 MB
+(total)                          1136     417.4 MB
 ```
 
 Dateiliste: `git ls-files` — dieser Block ist eine Zusammenfassung, damit das README lesbar bleibt.
