@@ -2,7 +2,7 @@
 """Octave-Full-Wasm repo data layer (`reflect-local/measure_octave.py`).
 
 Mechanism lives in `zreflect/`; this module measures host artifacts, deployment
-sites, sweep logs, forge shelf/catalog, wasm64/OpenBLAS/Rust lanes, WebGPU,
+sites, sweep logs, runtime asset budgets, wasm64/OpenBLAS/Rust lanes, WebGPU,
 and Pyodide/SymPy benchmarks. Every number enters `FACTS.json` via `fact()`.
 
 Self-contained: does not import `build/lib` to avoid `gate.py` name collision.
@@ -318,9 +318,7 @@ def _collect_sweeps_and_oct(facts: dict[str, Any]) -> None:
     lane_site = os.environ.get("LANE_SITE", SITE)
     for sub, key, why in (
         ("oct-w64", "oct_w64_files", "w64 档 `assets/oct-w64/` 条数"),
-        ("octdir-w64", "octdir_w64_files", "w64 档 `assets/octdir-w64/` 条数"),
         ("oct", "oct_base_files", "基础档 `assets/oct/` 条数"),
-        ("octdir", "octdir_base_files", "基础档 `assets/octdir/` 条数"),
     ):
         d = os.path.join(lane_site if sub.endswith("-w64") else SITE, "assets", sub)
         if os.path.isdir(d):
@@ -652,78 +650,46 @@ def _collect_cand_sha_emcc_pins(facts: dict[str, Any]) -> None:
             facts["octave_pin"] = fact(oct_pin, "git -C upstream/octave rev-parse --short=12 HEAD", ".gitmodules + upstream/octave", "Octave wasm 分支（tarball 生成件 + 平台补丁）的 pin")
 
 
-def _collect_forge_shelf_and_catalog(facts: dict[str, Any]) -> None:
-    """PINNED: Ledger notes and cmd descriptions are structured FACTS.json data."""
-    shelf_pkgs = os.path.join(REPO, "shelf", "packages")
-    if os.path.isdir(shelf_pkgs):
-        n = ver = 0
-        for f in sorted(os.listdir(shelf_pkgs)):
-            if f.endswith(".json"):
-                entry = _read_json(os.path.join(shelf_pkgs, f))
-                if entry is not None:
-                    n += 1
-                    ver += 1 if entry.get("verified") else 0
-        facts["forge_shelf_packs"] = fact(n, "ls shelf/packages/*.json | wc -l", "shelf/（submodule Octave-Extra-Content）", "货架上的包档案数（每包一文件）")
-        facts["forge_shelf_verified"] = fact(ver, "grep -l '\"verified\": {' shelf/packages/*.json | wc -l", "shelf/", "已验证（--probe 实测过）的包数；未验证的默认不上架")
-    cat_p = os.path.join(SITE, "assets", "forge-catalog.json")
-    cat = _read_json(cat_p)
-    if cat is not None:
-        _collect_catalog_details(facts, cat_p, cat)
-    elif os.path.exists(cat_p):
-        print("Warning: failed to read catalog %s" % cat_p, file=sys.stderr)
-    _collect_port_selftests(facts)
-
-
-def _collect_catalog_pack_sizes(facts: dict[str, Any], cat: str, packs: list[dict[str, Any]], rel_cat: str) -> None:
-    """PINNED: Ledger notes and cmd descriptions are structured FACTS.json data."""
-    for nm, k, field, why in (
-        ("pyodide", "pyodide_tree_bytes", "size", "pyodide 整树 `assets/pyodide/` 字节预算（form:\"tree\" 的 size）"),
-        ("pyodide", "pyodide_wasm_bytes", "url", "pyodide 树里主 wasm 的字节（与整树 size 不是同一个对象，都是有意设计）"),
-        ("omc", "omc_tree_bytes", "size", "omc 整目录字节预算（MSL 等资产必须落兄弟目录，不许进此目录）"),
+def _collect_runtime_asset_budgets(facts: dict[str, Any]) -> None:
+    """Measure non-Forge runtime asset budgets directly from `assets/`."""
+    assets_dir = os.path.join(REPO, "assets")
+    for sub, key, why in (
+        ("pyodide", "pyodide_tree_bytes", "Total byte budget of assets/pyodide/"),
+        ("omc", "omc_tree_bytes", "Total byte budget of assets/omc/"),
     ):
-        p = next((x for x in packs if x.get("name") == nm), None)
-        if not p:
-            continue
-        if field == "size" and p.get("size") is not None:
-            facts[k] = fact(p["size"], _py("import json;print([p['size'] for p in json.load(open('%s'))['packs'] if p['name']=='%s'][0])" % (cat, nm)), rel_cat, why)
-        elif field == "url" and p.get("url"):
-            u = os.path.normpath(os.path.join(os.path.dirname(cat), os.pardir, p["url"]))
-            if os.path.exists(u):
-                facts[k] = fact(os.path.getsize(u), "stat -c%%s %s" % u, os.path.relpath(u, "/mnt/hdd/octave-wasm-build"), why)
-    omc = next((x for x in packs if x.get("name") == "omc"), None)
-    if omc and isinstance(omc.get("files"), dict):
-        facts["omc_files_bytes"] = fact(sum((f or {}).get("bytes", 0) for f in omc["files"].values()), _py("import json;p=[x for x in json.load(open('%s'))['packs'] if x['name']=='omc'][0];print(sum(f['bytes'] for f in p['files'].values()))" % cat), rel_cat, "omc files[] 下载闭包逐件 bytes 之和（与整目录 size 的差 = 不进闭包的文件）")
-
-
-def _collect_catalog_details(facts: dict[str, Any], cat: str, c: dict[str, Any]) -> None:
-    """PINNED: Ledger notes and cmd descriptions are structured FACTS.json data."""
-    packs = c.get("packs") or []
-    rel_cat = os.path.relpath(cat, "/mnt/hdd/octave-wasm-build")
-    facts["forge_catalog_packs"] = fact(len(packs), _py("import json;print(len(json.load(open('%s'))['packs']))" % cat), rel_cat, "站点货架上架的包数（客户端 catalog() 读它）")
-    plug = [p for p in packs if "oct" in (p.get("kinds") or [])]
-    facts["forge_catalog_oct_packs"] = fact(len(plug), _py("import json;print(len([p for p in json.load(open('%s'))['packs'] if 'oct' in (p.get('kinds') or [])]))" % cat), rel_cat, "含**异架构预编译 .oct** 的包数（按需安装拒绝它们；见设计稿 §6A）")
-    if c.get("shelf_commit"):
-        facts["forge_catalog_shelf_commit"] = fact(str(c["shelf_commit"])[:7], _py("import json;print(json.load(open('%s'))['shelf_commit'][:7])" % cat), rel_cat, "catalog 由哪一版货架（submodule commit）生成")
-    msl = next((x for x in packs if x.get("name") == "modelica-standard-library"), None)
-    if msl and msl.get("form") == "file" and msl.get("size") is not None:
-        facts["msl_zip_bytes"] = fact(msl["size"], _py("import json;print([p['size'] for p in json.load(open('%s'))['packs'] if p['name']=='modelica-standard-library'][0])" % cat), rel_cat, "MSL 单 zip 字节（form:\"file\" ⇒ size == 该文件字节）")
-    if c.get("octave"):
-        facts["forge_catalog_octave"] = fact(c["octave"], _py("import json;print(json.load(open('%s'))['octave'])" % cat), rel_cat, "货架按哪个 Octave 版本过滤（应从 fork 的 configure.ac 读）")
-    _collect_catalog_pack_sizes(facts, cat, packs, rel_cat)
-
-
-def _collect_port_selftests(facts: dict[str, Any]) -> None:
-    """PINNED: Ledger notes and cmd descriptions are structured FACTS.json data."""
-    for key, script, label in (
-        ("port_validator_selftest_pass", "build/extra-content/validate-content-list.py", "content-list 端口校验器自证 PASS 数（形状/词表/协商规则/裁决①②/license 类型）"),
-        ("port_gate_selftest_pass", "build/extra-content/check-content-port.py", "端口闸门自证 PASS 数（golden 全过 + bad 全红 + 词表单一产地 + pkg/tree 两形态覆盖）"),
-        ("forge_gate_selftest_pass", "build/113/check-forge-catalog.py", "站点货架闸门自证 PASS 数（R1–R8：含非货架域 R7 + size sanity R8）"),
-        ("forge_catalog_selftest_pass", "build/forge-catalog.py", "货架装配器自证 PASS 数（含上游表 stage 的 fail-closed 用例）"),
-    ):
-        if os.path.exists(os.path.join(REPO, script)):
-            n = _selftest_pass_count(script)
-            if n is not None:
-                facts[key] = fact(n, _mo_cmd("print(mo._selftest_pass_count(%r))" % script), script, label)
+        d = os.path.join(assets_dir, sub)
+        if os.path.isdir(d):
+            total = sum(
+                os.path.getsize(os.path.join(r, f))
+                for r, _x, fs in os.walk(d)
+                for f in fs
+            )
+            facts[key] = fact(
+                total,
+                _py("import os;print(sum(os.path.getsize(os.path.join(r,f)) for r,_,fs in os.walk(%r) for f in fs))" % ("assets/" + sub)),
+                "assets/%s" % sub,
+                why,
+            )
+    py_wasm = os.path.join(assets_dir, "pyodide", "pyodide", "pyodide.asm.wasm")
+    if os.path.isfile(py_wasm):
+        facts["pyodide_wasm_bytes"] = fact(
+            os.path.getsize(py_wasm),
+            "stat -c%s assets/pyodide/pyodide/pyodide.asm.wasm",
+            "assets/pyodide/pyodide/pyodide.asm.wasm",
+            "Byte size of main pyodide.asm.wasm",
+        )
+    msl_dir = os.path.join(assets_dir, "msl")
+    if os.path.isdir(msl_dir):
+        zips = sorted(f for f in os.listdir(msl_dir) if f.endswith(".zip"))
+        if zips:
+            zp = os.path.join(msl_dir, zips[0])
+            rel = "assets/msl/%s" % zips[0]
+            facts["msl_zip_bytes"] = fact(
+                os.path.getsize(zp),
+                "stat -c%%s %s" % rel,
+                rel,
+                "Byte size of MSL zip archive",
+            )
 
 
 def _collect_w64_mem_probe(facts: dict[str, Any], memlog: str) -> None:
@@ -1133,7 +1099,7 @@ def measure() -> dict[str, Any]:
     _collect_sort_and_ip(facts)
     _collect_locale_xpow_hotpath3(facts)
     _collect_cand_sha_emcc_pins(facts)
-    _collect_forge_shelf_and_catalog(facts)
+    _collect_runtime_asset_budgets(facts)
     w64logd = _collect_libm_and_w64_logs(facts)
     _collect_floor_and_openblas(facts, w64logd)
     _collect_6012_and_webgpu(facts, w64logd)

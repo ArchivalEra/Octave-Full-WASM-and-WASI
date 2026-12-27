@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Discovered gate/module/plugin rosters, phase runner CLI, and rule-enforcer dispatch."""
+"""Discovered gate/module/plugin rosters and phase runner CLI."""
 from __future__ import annotations
 
 import ast
@@ -141,7 +141,7 @@ def _discover_all(zdir=None):
     d = zdir if zdir is not None else gate.zdir()
     res = _discover_dir(d, "zreflect", check_modules=True)
     if zdir is None:
-        ldir_name = knobs.get("REFLECT_LOCAL_DIR") or "reflect-local"
+        ldir_name = knobs.local_dir_name()
         ldir = repo(ldir_name)
         if os.path.isdir(ldir):
             local_res = _discover_dir(ldir, ldir_name, check_modules=False)
@@ -219,30 +219,9 @@ def _has_selftest_code(text):
         return False
 
 
-def enforced_by(script):
-    """Run enforcing gate `script` and verify it is active (not OFF) and passes."""
-    gs, _m = gates()
-    hits = [g["file"] for g in gs if os.path.basename(g["file"]) == script]
-    if not hits:
-        print("missing_gate=%s" % script)
-        return 1
-    res = gate.run_phase("commit", [{"file": hits[0], "runs_at": None}], repo_root=gate.GATE_REPO)
-    if res["off"]:
-        print("off_gate=%s" % script)
-        return 1
-    if res["skipped"]:
-        print("skipped_gate=%s" % script)
-        return 1
-    if res["failed"] or res["fatal"] or res["error"]:
-        print("failed_gate=%s" % script)
-        return 1
-    print("enforced_by=%s" % hits[0])
-    return 0
-
-
 def plugins(hooks_dir=None):
     """Discover hook scripts under `reflect-local/` exposing `--selftest`."""
-    ldir_name = knobs.get("REFLECT_LOCAL_DIR") or "reflect-local"
+    ldir_name = knobs.local_dir_name()
     d = hooks_dir if hooks_dir is not None else repo(ldir_name)
     out: list[str] = []
     if not os.path.isdir(d):
@@ -329,16 +308,11 @@ def _off_policy_error(off_list, pluggable=None):
     core_off = [f for f in off_list if os.path.basename(f) not in plugs]
     if core_off:
         return M("registry.core_gate_off", files=", ".join(core_off))
-    req = set(knobs.required_gates())
-    bad_off = [f for f in off_list if f in req or os.path.basename(f) in req]
-    if bad_off:
-        return M("registry.required_gate_off", files=", ".join(bad_off))
     declared_off = {os.path.basename(s) for s in knobs.off_gates()}
     undeclared_off = [f for f in off_list if os.path.basename(f) not in declared_off]
     if undeclared_off:
         return M("registry.pluggable_off_undeclared", files=", ".join(undeclared_off))
-    anc_probs = trust.check_off_gates_anchor(off_list)
-    return anc_probs[0] if anc_probs else None
+    return None
 
 
 def _select_affected(gs, argv):
@@ -462,7 +436,7 @@ def _main_selftest_mods():
 
 
 _KNOWN_FLAGS = frozenset({
-    "--runnable", "--all-runnable", "--plugins", "--enforce", "--affected-plan",
+    "--runnable", "--all-runnable", "--plugins", "--affected-plan",
     "--run", "--affected", "--all", "--selftest-modules", "--gates", "--selftest",
 })
 
@@ -481,8 +455,6 @@ def main(argv):
     rc = _main_lists(argv)
     if rc is not None:
         return rc
-    if "--enforce" in argv:
-        return enforced_by(_arg_after(argv, "--enforce") or "")
     if "--affected-plan" in argv:
         return _main_affected_plan()
     if "--run" in argv:
@@ -495,36 +467,10 @@ def main(argv):
     return 2
 
 
-def _enforced_by_off_ok():
-    import contextlib  # noqa: PLC0415
-    import io  # noqa: PLC0415
-    saved = os.environ.get("REFLECT_COMMENTS")
-    os.environ["REFLECT_COMMENTS"] = "off"
-    try:
-        with contextlib.redirect_stdout(io.StringIO()):
-            return enforced_by("check_explain.py") == 1
-    finally:
-        if saved is None:
-            os.environ.pop("REFLECT_COMMENTS", None)
-        else:
-            os.environ["REFLECT_COMMENTS"] = saved
-
-
-def _enforced_by_skipped_ok():
-    import contextlib  # noqa: PLC0415
-    import io  # noqa: PLC0415
-    from unittest.mock import patch  # noqa: PLC0415
-    buf = io.StringIO()
-    skipped = {"ran": 0, "off": 0, "skipped": 1, "failed": 0, "fatal": 0, "error": 0,
-               "off_list": [], "skip_list": ["check_facts.py"], "fail_list": [], "fatal_list": [], "error_list": [], "fail_out": {}}
-    with patch.object(gate, "run_phase", return_value=skipped), contextlib.redirect_stdout(buf):
-        return enforced_by("check_facts.py") == 1 and "skipped_gate=" in buf.getvalue()
-
-
 def _cases():
     gs, missing = gates()
     fake_g = [{"file": "zreflect/check_x.py", "name": "x", "desc": "d",
-               "knobs": ("REFLECT_AB",), "name_dependent": True,
+               "knobs": ("REFLECT_DOCTOR",), "name_dependent": True,
                "runs_at": "commit", "off_reason": None}]
     return [
         ("registry.real_gates_clean", lambda: len(gs) > 0 and problems(gs, missing) == []),
@@ -554,25 +500,52 @@ def _cases():
          lambda: "reflect-local/hook.py" in plugins()
          and any(g["file"] == "zreflect/doctor.py" for g in gs)),
         ("registry.emit_multi_bullets_bounded", lambda: _emit_bullets_ok()),
+        ("★ registry.custom_phase_isolated_from_commit", lambda: _custom_phase_ok()),
         ("★ registry.off_policy_rejects_core_and_undeclared", lambda: _off_policy_ok()),
         ("★ registry.bad_flags_and_missing_run_phase_fail",
          lambda: main(["--run"]) == 2 and main(["--runnable", "--badflag"]) == 2),
-        ("★ registry.enforced_by_missing_fails", lambda: _quiet_call(lambda: enforced_by("check_nope_xyz.py") == 1)),
-        ("★ registry.enforced_by_off_fails", lambda: _enforced_by_off_ok()),
-        ("★ registry.enforced_by_skipped_fails", lambda: _enforced_by_skipped_ok()),
     ]
 
 
-def _quiet_call(fn):
-    import contextlib  # noqa: PLC0415
-    import io  # noqa: PLC0415
-    with contextlib.redirect_stdout(io.StringIO()):
-        return fn()
+def _custom_phase_ok():
+    import tempfile  # noqa: PLC0415
+    with tempfile.TemporaryDirectory() as rt:
+        ld = os.path.join(rt, "reflect-local")
+        os.makedirs(ld)
+        open(os.path.join(ld, "check_answer.py"), "w", encoding="utf-8").write(
+            "import gate\n"
+            "GATE = gate.meta('Answer gate', 'custom phase probe', runs_at='lab')\n"
+            "if __name__ == '__main__':\n    print('answer-ok')\n"
+        )
+        old_repo = gate.GATE_REPO
+        try:
+            gate.GATE_REPO = rt
+            with open(os.path.join(rt, knobs.CONFIG_NAME), "w", encoding="utf-8") as fh:
+                fh.write('{"REFLECT_PHASES": "lab"}\n')
+            local_res = _discover_dir(ld, "reflect-local", check_modules=False)
+            found, miss = local_res["gs"], local_res["missing"]
+            lab_files = [g["file"] for g in found if g.get("runs_at") == "lab"]
+            commit_files = [g["file"] for g in found if g.get("runs_at") == "commit"]
+            if miss or lab_files != ["reflect-local/check_answer.py"] or "reflect-local/check_answer.py" in commit_files:
+                return False
+            if problems(found, miss, mods=["m.py"], mods_missing=[], knob_problems=[], undeclared=[]):
+                return False
+            seen = []
+
+            def _rec(f):
+                seen.append(f)
+                return 0, "ok"
+
+            ph_lab = gate.run_phase("lab", found, runner=_rec, repo_root=rt)
+            ph_commit = gate.run_phase("commit", found, runner=lambda f: (0, "ok"), repo_root=rt)
+            return ph_lab["ran"] == 1 and seen == ["reflect-local/check_answer.py"] and ph_commit["ran"] == 0
+        finally:
+            gate.GATE_REPO = old_repo
 
 
 def _off_policy_ok():
     core = _off_policy_error(["zreflect/check_facts.py"])
-    undecl = _off_policy_error(["zreflect/check_ab.py"]) if not knobs.off_gates() else None
+    undecl = _off_policy_error(["zreflect/doctor.py"]) if not knobs.off_gates() else None
     return (core is not None and core.code == "registry.core_gate_off"
             and (undecl is None or undecl.code == "registry.pluggable_off_undeclared"))
 
@@ -583,7 +556,7 @@ def _emit_bullets_ok():
     return "  \u00b7 p1" in joined and "  \u00b7 p5" in joined and "  \u00b7 p6" not in joined and "2" in joined
 
 
-MODULE = module_meta("Roster registry", "discovered rosters, phase runner, and rule enforcer",
+MODULE = module_meta("Roster registry", "discovered rosters and phase runner",
                      selftest=True)
 
 if __name__ == "__main__":

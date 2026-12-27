@@ -541,3 +541,169 @@
  
  private:
  
+--- a/scripts/miscellaneous/unpack.m
++++ b/scripts/miscellaneous/unpack.m
+@@ -241,6 +241,20 @@
+     error ("unpack: %s: not a directory", dir);
+   endif
+ 
++  if (exist ("__wasi32_untar_gz__", "builtin"))
++    key = lower (nodotext);
++    if (any (strcmp (key, {"tar", "targz", "tgz"})))
++      files = __wasi32_untar_gz__ (file, dir);
++      if (nargout > 0)
++        filelist = files;
++      endif
++      return;
++    else
++      error ("unpack: archive format '%s' is not supported in static wasi32 build (only .tar, .tar.gz, .tgz)",
++             nodotext);
++    endif
++  endif
++
+   if (isfield (commandlist, lower (nodotext)))
+     [commandv, commandq, parsefcn, move] = deal (commandlist.(nodotext){:});
+     origdir = pwd ();
+--- a/scripts/miscellaneous/copyfile.m
++++ b/scripts/miscellaneous/copyfile.m
+@@ -116,6 +116,32 @@
+   p1 = sprintf ('"%s" ', f1{:});
+   p2 = tilde_expand (f2);
+ 
++  if (exist ("__wasi32_copyfile__", "builtin"))
++    if (numel (f1) > 1 && ! isdir)
++      sts = false;
++      msg = "when copying multiple files, F2 must be a directory";
++      msgid = "copyfile";
++    else
++      for i = 1:numel (f1)
++        [ok, emsg] = __wasi32_copyfile__ (f1{i}, p2);
++        if (! ok)
++          sts = false;
++          msg = emsg;
++          msgid = "copyfile";
++          break;
++        endif
++      endfor
++    endif
++    if (nargout == 0)
++      if (! sts)
++        error ("copyfile: operation failed: %s", msg);
++      endif
++    else
++      status = sts;
++    endif
++    return;
++  endif
++
+   if (isdir && length (p1) > max_cmd_line)
+     l2 = length (p2) + length (cmd) + 6;
+     while (! isempty (f1))
+--- a/scripts/miscellaneous/movefile.m
++++ b/scripts/miscellaneous/movefile.m
+@@ -127,6 +127,32 @@
+   p1 = sprintf ('"%s" ', f1{:});
+   p2 = tilde_expand (f2);
+ 
++  if (exist ("__wasi32_movefile__", "builtin"))
++    if (numel (f1) > 1 && ! isdir)
++      sts = false;
++      msg = "when moving multiple files, F2 must be a directory";
++      msgid = "movefile";
++    else
++      for i = 1:numel (f1)
++        [ok, emsg] = __wasi32_movefile__ (f1{i}, p2);
++        if (! ok)
++          sts = false;
++          msg = emsg;
++          msgid = "movefile";
++          break;
++        endif
++      endfor
++    endif
++    if (nargout == 0)
++      if (! sts)
++        error ("movefile: operation failed: %s", msg);
++      endif
++    else
++      status = sts;
++    endif
++    return;
++  endif
++
+   if (isdir && length (p1) > max_cmd_line)
+     l2 = length (p2) + length (cmd) + 6;
+     while (! isempty (f1))
+--- a/scripts/pkg/private/install.m
++++ b/scripts/pkg/private/install.m
+@@ -126,6 +126,11 @@
+         ## Make sure the package contains necessary files.
+         verify_directory (packdir);
+ 
++        ## Static wasi32 builds cannot compile src/ or load .oct/.mex modules.
++        if (exist ("__wasi32_untar_gz__", "builtin"))
++          wasi32_reject_compiled_pkg (packdir);
++        endif
++
+         ## Read the DESCRIPTION file.
+         filename = fullfile (packdir, "DESCRIPTION");
+         desc = get_description (filename);
+@@ -372,6 +377,44 @@
+ 
+ endfunction
+ 
++
++function wasi32_reject_compiled_pkg (packdir)
++
++  if (isfolder (fullfile (packdir, "src")))
++    error ("Octave:pkg:wasi32-unsupported",
++           "pkg: static wasi32 build does not support compiled src/.oct/.mex packages (found %s)",
++           fullfile (packdir, "src"));
++  endif
++
++  stack = {packdir};
++  while (! isempty (stack))
++    d = stack{end};
++    stack(end) = [];
++    [entries, err, msg] = readdir (d);
++    if (err)
++      error ("pkg: couldn't read directory %s: %s", d, msg);
++    endif
++    for k = 1:numel (entries)
++      nm = entries{k};
++      if (strcmp (nm, ".") || strcmp (nm, ".."))
++        continue;
++      endif
++      full = fullfile (d, nm);
++      if (isfolder (full))
++        stack{end+1} = full;
++      else
++        [~, ~, ext] = fileparts (nm);
++        if (strcmpi (ext, ".oct") || strcmpi (ext, ".mex"))
++          error ("Octave:pkg:wasi32-unsupported",
++                 "pkg: static wasi32 build does not support compiled src/.oct/.mex packages (found %s)",
++                 full);
++        endif
++      endif
++    endfor
++  endwhile
++
++endfunction
++
+ 
+ function prepare_installation (desc, packdir)
+ 
+--- a/scripts/pkg/private/install.m
++++ b/scripts/pkg/private/install.m
+@@ -893,6 +893,11 @@
+ 
+ function generate_lookfor_cache (desc, verbose)
+ 
++  if (exist ("__wasi32_untar_gz__", "builtin"))
++    ## Static wasi32 has no makeinfo subprocess for doc_cache_create.
++    return;
++  endif
++
+   dirs = strtrim (ostrsplit (genpath (desc.dir), pathsep ()));
+   if (ispc)
+     dirs = cellfun ('canonicalize_file_name', dirs, "uniformoutput", false);

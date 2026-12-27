@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay gate: run ledger fact and principle commands verbatim with command deduplication."""
+"""Replay gate: run ledger fact and principle steps/commands verbatim with deduplication."""
 from __future__ import annotations
 
 import os
@@ -18,7 +18,6 @@ from gate import (  # noqa: E402
     finish,
     main_selftest_or,
     meta,
-    off,
     quote,
     repo,
     timeout_with_status,
@@ -28,14 +27,34 @@ from i18n import Catalog, M, bind, load_pack  # noqa: E402
 _MAX_DEPTH = 3
 
 
+def _is_fail_hit(kind, ln):
+    return kind in ("fatal", "fail", "down") or (
+        kind == "machine_summary" and int(ln.split()[4]) > 0
+    )
+
+
+def _first_hit(hits, predicate):
+    for _i, kind, ln in hits:
+        if predicate(kind, ln):
+            return ln
+    return None
+
+
 def _judge_ok(k, entry, cmd, stdout, out, stats, rule_keys=()):
     if entry.get("kind") == "principle" and k in rule_keys:
         got = stdout.strip()
         if not got:
             out.append(M("replay.principle_said_nothing", key=k, command=cmd))
             return
-        if any(kind in ("off", "skip") for _i, kind, _ln in i18n.scan(got)):
-            out.append(M("replay.principle_is_off", key=k, command=cmd, detail=quote(got[:120])))
+        hits = i18n.scan(got)
+        bad_line = _first_hit(hits, _is_fail_hit)
+        if bad_line is not None:
+            out.append(M("replay.command_failed", key=k, return_code=0,
+                         command=cmd, detail=quote(bad_line[:200], 200)))
+            return
+        off_line = _first_hit(hits, lambda kind, _ln: kind in ("off", "skip"))
+        if off_line is not None:
+            out.append(M("replay.principle_is_off", key=k, command=cmd, detail=quote(off_line[:120], 120)))
             return
         stats["ok"] += 1
         return
@@ -67,7 +86,7 @@ def _replay_steps(k, entry, steps, runner, seconds, out, stats, rule_keys=()):
         return
     if rc != 0:
         out.append(M("replay.command_failed", key=k, return_code=rc,
-                     command=display, detail=quote(stdout.strip()[:200])))
+                     command=display, detail=quote(stdout.strip()[-200:], 200)))
         return
     stats["ran"] += 1
     _judge_ok(k, entry, display, stdout, out, stats, rule_keys=rule_keys)
@@ -92,7 +111,7 @@ def _replay_one(k, raw_entry, run, seconds, out, stats, rule_keys=(), *, raw_run
         return
     if rc != 0:
         out.append(M("replay.command_failed", key=k, return_code=rc,
-                     command=cmd, detail=quote(stdout.strip()[:200])))
+                     command=cmd, detail=quote(stdout.strip()[-200:], 200)))
         return
     stats["ran"] += 1
     _judge_ok(k, entry, cmd, stdout, out, stats, rule_keys=rule_keys)
@@ -150,23 +169,13 @@ def _probe_one(key, raw_entry, run, seconds, out, stats, *, raw_runner=None):
         stats["calibrated"] += 1
 
 
-def _entry_parallel_pref(k, entry, out):
-    if "parallel" not in entry:
-        return None
-    val = entry.get("parallel")
-    if isinstance(val, bool):
-        return val
-    out.append(M("replay.command_failed", key=k, return_code=2,
-                 command="parallel", detail=quote(repr(val)[:60])))
-    return False
-
-
 def _run_entry_replay(k, raw_entry, run, seconds, rule_keys, runner_is_mock):
     entry = raw_entry if isinstance(raw_entry, dict) else {"value": raw_entry}
     probs: list[i18n.Message] = []
     st = {"ok": 0, "attempts": 0, "ran": 0}
     if "parallel" in entry and not isinstance(entry.get("parallel"), bool):
-        _entry_parallel_pref(k, entry, probs)
+        probs.append(M("replay.command_failed", key=k, return_code=2,
+                       command="parallel", detail=quote(repr(entry.get("parallel"))[:60])))
         return probs, st
     _replay_one(k, entry, run, seconds, probs, st, rule_keys=rule_keys,
                 raw_runner=(run if runner_is_mock else None))
@@ -257,11 +266,9 @@ def replay_all(ledger, runner=None, *, include_principles=False):
 
 def run(argv):
     _ = argv
-    if knobs.flag("REFLECT_REPLAY") is False:
-        return off(M("replay.off"))
-    seconds, bad_timeout = timeout_with_status()
+    _seconds, bad_timeout = timeout_with_status()
     if bad_timeout is not None:
-        return fatal(M("replay.bad_timeout", value=bad_timeout, default=seconds))
+        return fatal(M("replay.bad_timeout", value=bad_timeout))
     name = knobs.get("REFLECT_FACTS")
     p = repo(name)
     if not os.path.exists(p):
@@ -376,6 +383,7 @@ def _cases():
             [p.code for p in replay_all(
                 {"facts": {"principle.only_measured": {"value": "ok", "cmd": "c", "kind": "principle"}}},
                 runner=lambda _c: (0, "SKIP: nope\n"))["problems"]] == ["replay.principle_is_off"])),
+        ("★ replay.principle_failure_rows_rejected", lambda: _principle_failure_rows_rejected_ok()),
         ("★ replay.steps_and_calibrate_steps_contract", lambda: (
             replay_all(
                 {"facts": {"lit": {"value": "a|b", "steps": [{"argv": ["{python}", "-c", "import sys; print(sys.argv[1])", "a|b"]}],
@@ -388,26 +396,36 @@ def _cases():
     ]
 
 
+def _principle_failure_rows_rejected_ok():
+    led = {"facts": {"principle.only_measured": {"value": "ok", "cmd": "c", "kind": "principle"}}}
+    for bad in ("FATAL: boom\n", "fail | broken\n", "DOWN: svc\n", "=== 2 PASS / 1 FAIL ===\n"):
+        res = replay_all(led, runner=lambda _c, out=bad: (0, out))
+        if res["ok"] != 0 or [p.code for p in res["problems"]] != ["replay.command_failed"]:
+            return False
+    ok_res = replay_all(led, runner=lambda _c: (0, "=== 2 PASS / 0 FAIL ===\n"))
+    return ok_res["ok"] == 1 and ok_res["problems"] == []
+
+
 def _bad_timeout_fatals_ok():
     import contextlib  # noqa: PLC0415
     import io  # noqa: PLC0415
-    saved = os.environ.get("REFLECT_REPLAY_TIMEOUT")
-    os.environ["REFLECT_REPLAY_TIMEOUT"] = "abc"
-    try:
-        with contextlib.redirect_stderr(io.StringIO()):
-            return run([]) == 2
-    finally:
-        if saved is None:
-            os.environ.pop("REFLECT_REPLAY_TIMEOUT", None)
-        else:
-            os.environ["REFLECT_REPLAY_TIMEOUT"] = saved
+    import tempfile  # noqa: PLC0415
+    old_repo = gate.GATE_REPO
+    with tempfile.TemporaryDirectory() as d:
+        open(os.path.join(d, "knobs.json"), "w", encoding="utf-8").write('{"REFLECT_REPLAY_TIMEOUT": "abc"}\n')
+        gate.GATE_REPO = d
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                return run([]) == 2
+        finally:
+            gate.GATE_REPO = old_repo
 
 
-GATE = meta("Replay gate", "ledger cmds re-run verbatim (bare-value contract: stdout must equal the value)",
-            knobs=("REFLECT_FACTS", "REFLECT_QUESTIONS", "REFLECT_REPLAY", "REFLECT_REPLAY_TIMEOUT"),
-            scopes=("PRINCIPLES.md",),
+GATE = meta("Replay gate", "ledger fact and principle steps re-run verbatim (bare-value contract: stdout must equal the value)",
+            knobs=("REFLECT_FACTS", "REFLECT_QUESTIONS", "REFLECT_REPLAY_TIMEOUT"),
+            scopes=("FACTS.json", "PRINCIPLES.md", "reflect-local/principles.json"),
             name_dependent=True,
-            off_reason="closes only when REFLECT_REPLAY=off is explicitly set",
+            off_reason="optional replay gate, disabled via REFLECT_OFF_GATES in knobs.json",
             parallel=False)
 
 if __name__ == "__main__":

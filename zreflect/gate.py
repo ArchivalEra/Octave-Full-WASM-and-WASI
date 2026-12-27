@@ -113,31 +113,27 @@ def py_sources(base):
     return out
 
 
-def resolve_spec(argv, knob, default):
-    """Resolve spec path (`--spec` > `knob` > `default`) and return `(path, was_explicit)`."""
+def resolve_spec(argv, default):
+    """Resolve spec path (`--spec` > `default`) and return `(path, was_explicit)`."""
     for i, a in enumerate(argv):
         if a == "--spec":
             return (argv[i + 1] if i + 1 < len(argv) else ""), True
         if a.startswith("--spec="):
             return a[len("--spec="):], True
-    k = (knob or "").strip()
-    if k:
-        return k, True
     return default, False
 
 
 def load_spec(path):
-    """Load JSON spec at `path`; return `(data, error_msg_or_None)`."""
-    try:
-        with open(path, encoding="utf-8") as fh:
-            return json.load(fh), None
-    except (OSError, ValueError) as e:
-        return None, i18n.M("gate.spec_unreadable", path=path, error=e)
+    """Load JSON spec object at `path`; return `(data, error_msg_or_None)`."""
+    data, err = knobs.load_json_dict(path)
+    if err is not None:
+        return None, i18n.M("gate.spec_unreadable", path=path, error=err)
+    return data, None
 
 
 def _resolve_gate_spec_name(argv, knob_name):
     """Resolve `(spec_name, explicit)` with `--spec` > `knobs.raw` > `REGISTRY` default."""
-    spec_arg, arg_explicit = resolve_spec(argv, "", knobs.REGISTRY[knob_name][1])
+    spec_arg, arg_explicit = resolve_spec(argv, knobs.REGISTRY[knob_name][1])
     if arg_explicit:
         return spec_arg, True
     raw_val = knobs.raw(knob_name)
@@ -170,11 +166,11 @@ def load_gate_spec(argv, knob_name, *, off_msg, missing_msg, broken_msg=None):
     return spec, spec_name, None
 
 
-def run_spec_gate(argv, knob_name, *, off_msg, missing_msg, broken_msg=None,
+def run_spec_gate(argv, knob_name, *, off_msg, missing_msg,
                   title, judge, ok_msg, check_shape=None):
     """Run a standard spec gate end-to-end (load -> shape -> judge -> emit skips -> finish)."""
     spec, spec_name, rc = load_gate_spec(
-        argv, knob_name, off_msg=off_msg, missing_msg=missing_msg, broken_msg=broken_msg,
+        argv, knob_name, off_msg=off_msg, missing_msg=missing_msg,
     )
     if rc is not None:
         return rc
@@ -280,7 +276,7 @@ def _single_step_shape_problems(step, index):
 
 
 def step_shape_problems(steps):
-    """Validate `steps` against the shared `examples.py` step contract (`argv`, `rc`, `contains`, `not_contains`, `env`)."""
+    """Validate `steps` against the shared step contract (`argv`, `rc`, `contains`, `not_contains`, `env`)."""
     if not isinstance(steps, (list, tuple)) or not steps:
         return ["steps_empty"]
     out: list[str] = []
@@ -310,10 +306,11 @@ def _walk_py_argv(argv, py_head, map_tool):
     return out
 
 
-def _resolve_step_argv(argv):
+def _resolve_step_argv(argv, *, tool_root=None):
     if argv[0] not in _PY_TOKENS:
         return list(argv)
-    return _walk_py_argv(argv, sys.executable, lambda norm: os.path.join(tool_repo(), norm))
+    base = tool_repo() if tool_root is None else tool_root
+    return _walk_py_argv(argv, sys.executable, lambda norm: os.path.join(base, norm))
 
 
 def _replay_env(env_extra=None, *, bump_depth=True):
@@ -371,7 +368,8 @@ def _popen_capture(argv, timeout, cwd, env, shell_label):
     return proc.returncode, stdout
 
 
-def _step_expect_mismatch(step, out):
+def _step_expect_mismatches(step, out):
+    bad: list[tuple[str, str]] = []
     for field, want_present in (("contains", True), ("not_contains", False)):
         val = step.get(field)
         if not val:
@@ -379,8 +377,16 @@ def _step_expect_mismatch(step, out):
         items = [val] if isinstance(val, str) else val
         for frag in items:
             if (frag in out) != want_present:
-                return f"{field} mismatch: {frag!r}"
-    return None
+                bad.append((field, frag))
+    return bad
+
+
+def _step_expect_mismatch(step, out):
+    bad = _step_expect_mismatches(step, out)
+    if not bad:
+        return None
+    field, frag = bad[0]
+    return f"{field} mismatch: {frag!r}"
 
 
 def _is_plain_step(step):
@@ -452,10 +458,12 @@ def _effective_subproc_timeout(timeout, heavy):
 
 
 def _run_cached_slot(key, exec_fn):
-    hit, ev = _acquire_cache_slot(key)
-    if hit is not None:
+    hit, val, ev = _acquire_slot(_CACHE_MUTEX, _INPROC_CACHE, _INFLIGHT, key)
+    if hit:
         _bump_cache_stat("hits")
-        return hit
+        return val
+    if ev is None:
+        return exec_fn()
     _bump_cache_stat("misses")
     try:
         res = exec_fn()
@@ -630,7 +638,7 @@ _POOL_SEM = threading.BoundedSemaphore(_POOL_BUDGET)
 _RO_REGISTRY_ARGS = (["--run", "commit"], ["--run", "commit", "--all"],
                      ["--gates"], ["--all-runnable"], ["--affected-plan"])
 _SHELL_META = frozenset("&|;><$`\n")
-_HEAVY_TOKENS = ("--selftest", "harness.py", "examples.py", "-m mypy")
+_HEAVY_TOKENS = ("--selftest", "harness.py", "-m mypy")
 _GATE_DECL_RE = re.compile(r"^GATE\s*=\s*(?:gate\.)?meta\(", re.M)
 
 
@@ -652,27 +660,24 @@ def with_run_cache(fn):
                 _INPROC_DATA = None
 
 
-def _acquire_memo_slot(key):
-    with _MEMO_LOCK:
-        if _INPROC_DATA is None:
-            return False, None, None
-        if key in _INPROC_DATA:
-            return True, _INPROC_DATA[key], None
-        ev = _MEMO_INFLIGHT.get(key)
-        if ev is None:
-            ev = threading.Event()
-            _MEMO_INFLIGHT[key] = ev
-            return False, None, ev
-    ev.wait()
-    return _acquire_memo_slot(key)
+def _acquire_slot(lock, store, inflight, key):
+    while True:
+        with lock:
+            if store is None:
+                return False, None, None
+            if key in store:
+                return True, store[key], None
+            ev = inflight.get(key)
+            if ev is None:
+                ev = threading.Event()
+                inflight[key] = ev
+                return False, None, ev
+        ev.wait()
 
 
 def inproc_memo(key, fn):
     """Memoize zero-arg `fn()` in `_INPROC_DATA` without holding `_MEMO_LOCK` during `fn()`."""
-    with _MEMO_LOCK:
-        if _INPROC_DATA is None:
-            return fn()
-    hit, val, ev = _acquire_memo_slot(key)
+    hit, val, ev = _acquire_slot(_MEMO_LOCK, _INPROC_DATA, _MEMO_INFLIGHT, key)
     if hit:
         return val
     if ev is None:
@@ -695,12 +700,10 @@ def _sealed_files(root, zdir_p=None):
     seal_p = os.path.join(zd, "SEAL.json")
 
     def _load():
-        try:
-            with open(seal_p, encoding="utf-8") as fh:
-                data = json.load(fh)
-        except (OSError, ValueError):
+        data, err = knobs.load_json_dict(seal_p)
+        if err is not None or data is None:
             return ()
-        files = data.get("files") if isinstance(data, dict) else None
+        files = data.get("files")
         if not isinstance(files, dict):
             return ()
         return frozenset(os.path.realpath(os.path.join(rt, rel)) for rel in files)
@@ -725,7 +728,7 @@ def _is_ro_suite_call(rel, extra):
         return False
     base = os.path.basename(rel)
     if extra == ["--selftest"]:
-        return base not in ("harness.py", "examples.py", "facts.py")
+        return base not in ("harness.py", "facts.py")
     if not extra:
         return is_gate_file(full)
     if base == "check_questions.py" and extra == ["--affected"]:
@@ -734,9 +737,7 @@ def _is_ro_suite_call(rel, extra):
         return extra[:1] in (["--check"], ["--count"])
     if base == "trust.py":
         return extra == ["--verify-seal"]
-    return base == "registry.py" and (
-        extra in _RO_REGISTRY_ARGS or (len(extra) == 2 and extra[0] == "--enforce")
-    )
+    return base == "registry.py" and extra in _RO_REGISTRY_ARGS
 
 
 def _exit_code_value(code):
@@ -779,22 +780,6 @@ def _cache_key(cmd, *, timeout=None, repo_dir=None):
     d = trusted_replay_depth() if depth_sensitive else 0
     r_env = tuple(sorted((k, v) for k, v in os.environ.items() if k.startswith("REFLECT_")))
     return "%s|%s|%r|t=%r|%s" % (os.path.abspath(repo_dir or GATE_REPO), d, r_env, timeout, cmd)
-
-
-def _acquire_cache_slot(key):
-    with _CACHE_MUTEX:
-        if _INPROC_CACHE is not None and key in _INPROC_CACHE:
-            return _INPROC_CACHE[key], None
-        ev = _INFLIGHT.get(key)
-        if ev is None:
-            ev = threading.Event()
-            _INFLIGHT[key] = ev
-            return None, ev
-    ev.wait()
-    with _CACHE_MUTEX:
-        if _INPROC_CACHE is not None and key in _INPROC_CACHE:
-            return _INPROC_CACHE[key], None
-    return _acquire_cache_slot(key)
 
 
 def run_cmd_cached(cmd, timeout=None, bump_depth=True):
@@ -942,15 +927,15 @@ def _force_utf8_streams():
                 continue
 
 
-def activate_or_fatal(lang=None, *, require_parallel=True):
+def activate_or_fatal():
     """Configure UTF-8 stdio and activate language pack (rc=0 ok, rc=2 FATAL)."""
     _force_utf8_streams()
     try:
-        i18n.activate(lang)
+        i18n.activate()
     except Exception as e:                               # noqa: BLE001
         print(i18n.emit("fatal", i18n.M("gate.pack_assembly_failed", error=e)), file=sys.stderr)
         return 2
-    cfg_probs = knobs.config_problems(require_parallel=require_parallel)
+    cfg_probs = knobs.config_problems()
     if cfg_probs:
         for p in cfg_probs:
             print(i18n.emit("fatal", p), file=sys.stderr)
@@ -979,7 +964,7 @@ def default_runner(f, repo_root=None):
             and os.path.realpath(full).startswith(os.path.realpath(zdir()) + os.sep)
             and os.path.realpath(full) in _sealed_files(root, zdir())
         )
-        local_dir = (knobs.get("REFLECT_LOCAL_DIR", root).strip("/\\") or "reflect-local") + "/"
+        local_dir = knobs.local_dir_name(root) + "/"
         if in_sealed or rel.startswith(local_dir):
             bump = os.path.basename(full) == "check_questions.py" and trusted_replay_depth() == 0
             return _run_argv_cached([sys.executable, rel], None, bump, allow_inproc=in_sealed, cwd=root)
@@ -1084,7 +1069,7 @@ def _case_detached_replay_depth():
 
 def _case_inproc_selftest_and_hmac():
     import tempfile  # noqa: PLC0415
-    rc_ok, out_ok = _run_inproc_script(os.path.join(zdir(), "check_locks.py"), ["--selftest"], bump_depth=False)
+    rc_ok, out_ok = _run_inproc_script(os.path.join(zdir(), "check_secrets.py"), ["--selftest"], bump_depth=False)
     if rc_ok != 0 or "PASS |" not in out_ok:
         return False
     with tempfile.TemporaryDirectory() as tmp:
@@ -1187,10 +1172,10 @@ def _case_run_steps_contract():
 
 def _case_unified_cache_no_rerun():
     def _run():
-        r1 = run_cmd_cached("python3 zreflect/check_locks.py --selftest", bump_depth=False)
-        r2 = run_steps([{"argv": ["{python}", "zreflect/check_locks.py", "--selftest"]}],
+        r1 = run_cmd_cached("python3 zreflect/check_secrets.py --selftest", bump_depth=False)
+        r2 = run_steps([{"argv": ["{python}", "zreflect/check_secrets.py", "--selftest"]}],
                        cached=True, bump_depth=False)
-        r3 = run_steps([{"argv": [sys.executable, "zreflect/check_locks.py", "--selftest"]}],
+        r3 = run_steps([{"argv": [sys.executable, "zreflect/check_secrets.py", "--selftest"]}],
                        cached=True, bump_depth=False)
         st = cache_stats()
         return (r1[0] == 0 and r2[0] == 0 and r3[0] == 0
@@ -1398,10 +1383,9 @@ def _cases():
         ("gate.windows_argv_splits",
          lambda: _windows_argv('"C:\\Py\\python.exe" a\\b') == ["C:\\Py\\python.exe", "a\\b"]),
         ("gate.resolve_spec_precedence",
-         lambda: resolve_spec(["--spec", "x.json"], "K.json", "d.json") == ("x.json", True)
-         and resolve_spec(["--spec=foo.json"], "K.json", "d.json") == ("foo.json", True)
-         and resolve_spec([], "K.json", "d.json") == ("K.json", True)
-         and resolve_spec([], "  ", "d.json") == ("d.json", False)),
+         lambda: resolve_spec(["--spec", "x.json"], "d.json") == ("x.json", True)
+         and resolve_spec(["--spec=foo.json"], "d.json") == ("foo.json", True)
+         and resolve_spec([], "d.json") == ("d.json", False)),
         ("★ gate.detached_replay_depth_reset", _case_detached_replay_depth),
         ("★ gate.inproc_selftest_and_hmac_cache", _case_inproc_selftest_and_hmac),
         ("★ gate.python_of_preserves_quoted_strings", _case_python_of_quoted),

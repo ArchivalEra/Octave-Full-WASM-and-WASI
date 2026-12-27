@@ -40,7 +40,7 @@
   "sweep **永久跳过**，summary 仍报『0 FAIL』—— 那是一次假绿。",
   "★ 登记门槛（**只登记『缺了就是环境坏了』的**）：依赖额外站点资产/一次性实验件的",
   "**不登记** —— 那些在最小站点上合法缺席（accept-embed-api 要 embed-demo.html、",
-  "accept-install-verdict 的 verdict-tamper 副站在跑子集时可缺席、probe-octc-spike 要实验件…）。",
+  "accept-embed-api（以及最小站点上合法缺席的实验套件）。",
   "★ 登记了不存在的套件名 ⇒ 选片器报错（改名残留会让那条断言永远没人满足）。"
  ],
  "critical": [
@@ -218,14 +218,6 @@
     "env": "EMBED_SITE_FILE",
     "value": "/mnt/hdd/octave-wasm-build/site/embed-demo.html",
     "why": "几何通道+WebGPU 参考渲染（工单 50）。需站点部署 embed 资产（embed-wgsl.html 等）；未上站站点按清单跳过。"
-   }
-  ],
-  "accept-install-verdict": [
-   {
-    "kind": "path",
-    "env": "VERDICT_SITE_DIR",
-    "value": "/mnt/hdd/octave-wasm-build/site-verdict/verdict-tamper",
-    "why": "V3（sha-mismatch）需要**同源子路径** `/verdict-tamper/`（篡改 catalog 的 sha、字节不动）；由 `sh build/113/prep-verdict-site.sh` 造 + 用 serve-coi 起站。缺此项 ⇒ 按清单跳过 V3（V1/V2/V4/planOnly 仍可在普通站跑）。同源是硬约束（COEP 拦跨域，实测）。"
    }
   ],
   "accept-capability-layer": [

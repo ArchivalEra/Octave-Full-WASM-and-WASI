@@ -104,23 +104,18 @@ check(fsIso.dSeesB === 'isolated' && fsIso.i2SeesA === 'isolated',
 
 // F：资产进对实例
 const assets = await page.evaluate(() => {
-  function ledger(M) {
-    try { return JSON.parse(new TextDecoder().decode(M.FS.readFile('/tmp/webassets.json'))); }
-    catch (e) { return null; }
+  function hasFn(M, fn) {
+    try {
+      M.eval_string(`fid=fopen('/tmp/multi_exist.txt','w'); fprintf(fid,'%d', exist('${fn}')); fclose(fid);`);
+      return Number(new TextDecoder().decode(M.FS.readFile('/tmp/multi_exist.txt')));
+    } catch (e) { return -1; }
   }
-  let d = ledger(window.Module), m2 = ledger(window.__mod2);
-  // ⚠️ eval_string 返回的是 **rc**，不是表达式值 —— exist() 的值要走 FS 写回读出
-  let i2HasAudioread = -1;
-  try {
-    window.__mod2.eval_string("fid=fopen('/tmp/multi_exist.txt','w'); fprintf(fid,'%d', exist('audioread')); fclose(fid);");
-    i2HasAudioread = Number(new TextDecoder().decode(window.__mod2.FS.readFile('/tmp/multi_exist.txt')));
-  } catch (e) { i2HasAudioread = 'ERR:' + String(e).slice(0, 60); }
-  return { dOk: !!(d && (d.loaded || []).indexOf('plotbridge') >= 0),
-           m2Ok: !!(m2 && (m2.loaded || []).indexOf('plotbridge') >= 0),
-           i2Audioread: i2HasAudioread };
+  return { dPlotbridge: hasFn(window.Module, '__pb_palette__'),
+           m2Plotbridge: hasFn(window.__mod2, '__pb_palette__'),
+           i2Audioread: hasFn(window.__mod2, 'audioread') };
 });
-check(assets.dOk, 'F 默认实例账本含 plotbridge', JSON.stringify(assets).slice(0, 160));
-check(assets.m2Ok, '★ F2 i2 自己的账本含 plotbridge（资产写进了对的 FS）', JSON.stringify(assets).slice(0, 160));
+check(assets.dPlotbridge >= 2, 'F 默认实例已装载 plotbridge', `exist=${assets.dPlotbridge}`);
+check(assets.m2Plotbridge >= 2, '★ F2 i2 自己的实例已装载 plotbridge', `exist=${assets.m2Plotbridge}`);
 check(assets.i2Audioread >= 2,
   '★ F3 i2 里 audioread 存在（dldfcn 核心组装进了 i2）', `exist=${assets.i2Audioread}`);
 

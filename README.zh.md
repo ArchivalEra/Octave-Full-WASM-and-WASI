@@ -136,35 +136,35 @@ python3 build/serve-coi.py --dir /mnt/hdd/octave-wasm-build/site --port 8761
 | `zreflect/` | 已密封 Einfacht Trust v2 机制层（闸门/旋钮/台账） |
 | `reflect-local/` | 本仓数据层（`measure_octave.py`）、建筑原则、钩子封装 |
 | `upstream/` | Octave 分叉（submodule） |
-| `shelf/` | 包货架（独立仓，submodule） |
+| `build/` | 构建脚本、清单、补丁与本地服务/装配脚本 |
 
 ## 仓库内容
 
 <!-- AUTO:FILES -->
 ```
 group                           files        bytes
-assets/                           155     137.2 MB
+assets/                            83     120.6 MB
 release/                           13      76.8 MB
-build/                            397       2.2 MB
 history/                          147       2.1 MB
-test/                             170       1.0 MB
-zreflect/                          38       1.0 MB
+build/                            367       1.9 MB
+test/                             162     981.2 KB
+zreflect/                          26     807.7 KB
 upstream-patches/                  20     435.1 KB
-bridge/                            18     254.5 KB
-(root)                             15     216.8 KB
+bridge/                            18     227.6 KB
+(root)                             14     194.0 KB
 vendor/                            21     123.5 KB
-reflect-local/                      3     100.9 KB
-.githooks/                          6      56.1 KB
+reflect-local/                      3      96.7 KB
+wasi32/                             8      64.2 KB
+.githooks/                          6      55.9 KB
 questions/                         16      41.1 KB
-wasi32/                             8      35.9 KB
 docs/                               6      31.6 KB
 .github/                            6      27.6 KB
 nshm/                               4       9.4 KB
+embed/                              2       5.1 KB
 upstream/                          18       4.1 KB
 cabi/                               4       3.4 KB
-embed/                              2       3.4 KB
 .zcode/                             1        252 B
-(total)                          1068     221.7 MB
+(total)                           945     204.4 MB
 ```
 
 逐文件清单：`git ls-files` —— 本块是摘要，README 因此保持可读。

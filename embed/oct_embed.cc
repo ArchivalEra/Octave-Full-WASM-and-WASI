@@ -43,6 +43,38 @@ public:
 
 callback_streambuf g_cb_buf;
 std::streambuf *g_orig_cout = nullptr;
+std::streambuf *g_orig_cerr = nullptr;
+
+std::string json_escape(const std::string &in) {
+  std::string out;
+  out.reserve(in.size() + 8);
+  for (unsigned char c : in) {
+    switch (c) {
+    case '"': out += "\\\""; break;
+    case '\\': out += "\\\\"; break;
+    case '\b': out += "\\b"; break;
+    case '\f': out += "\\f"; break;
+    case '\n': out += "\\n"; break;
+    case '\r': out += "\\r"; break;
+    case '\t': out += "\\t"; break;
+    default:
+      if (c < 0x20) {
+        char buf[7];
+        std::snprintf(buf, sizeof(buf), "\\u%04x", c);
+        out += buf;
+      } else {
+        out.push_back(static_cast<char>(c));
+      }
+    }
+  }
+  return out;
+}
+
+void emit_cb(const std::string &msg) {
+  if (g_stdout_cb && !msg.empty()) {
+    g_stdout_cb(msg.data(), msg.size(), g_stdout_ud);
+  }
+}
 } // namespace
 
 extern "C" {
@@ -59,12 +91,20 @@ int oct_init(const char *octave_home) {
     g_interp->initialize_history(false);
     g_interp->initialize_load_path(true);
     int status = g_interp->execute();
-    (void)status;
+    if (status < 0) {
+      g_interp.reset();
+      return status;
+    }
 #ifdef WASI32_STATIC_DLDFCN
     wasi32_register_static_dldfcn(*g_interp);
 #endif
     g_orig_cout = std::cout.rdbuf(&g_cb_buf);
+    g_orig_cerr = std::cerr.rdbuf(&g_cb_buf);
     return 0;
+  } catch (const std::exception &e) {
+    emit_cb(std::string("oct_init: ") + e.what() + "\n");
+    g_interp.reset();
+    return -1;
   } catch (...) {
     g_interp.reset();
     return -1;
@@ -72,6 +112,10 @@ int oct_init(const char *octave_home) {
 }
 
 void oct_shutdown(void) {
+  if (g_orig_cerr) {
+    std::cerr.rdbuf(g_orig_cerr);
+    g_orig_cerr = nullptr;
+  }
   if (g_orig_cout) {
     std::cout.rdbuf(g_orig_cout);
     g_orig_cout = nullptr;
@@ -87,8 +131,18 @@ int oct_eval(const char *code) {
     int parse_status = 0;
     g_interp->eval_string(std::string(code), false, parse_status, 0);
     return parse_status;
-  } catch (const octave::execution_exception &) {
+  } catch (const octave::execution_exception &e) {
+    std::string msg = e.message();
+    if (!msg.empty()) {
+      emit_cb(msg);
+      if (msg.back() != '\n') {
+        emit_cb("\n");
+      }
+    }
     return -2;
+  } catch (const std::exception &e) {
+    emit_cb(std::string(e.what()) + "\n");
+    return -3;
   } catch (...) {
     return -3;
   }
@@ -103,12 +157,19 @@ char *oct_eval_json(const char *expr) {
     octave_value_list out =
         g_interp->eval_string(std::string(expr), true, parse_status, 1);
     if (parse_status != 0 || out.empty()) {
-      const char *err = "{\"ok\":false,\"error\":\"eval_failed\"}";
-      return strdup(err);
+      std::string err = "{\"ok\":false,\"error\":\"eval_failed\",\"parse_status\":" +
+                        std::to_string(parse_status) + "}";
+      return strdup(err.c_str());
     }
     octave_value_list json_out = octave::feval("jsonencode", out(0), 1);
     std::string s = json_out(0).string_value();
     return strdup(s.c_str());
+  } catch (const octave::execution_exception &e) {
+    std::string err = "{\"ok\":false,\"error\":\"" + json_escape(e.message()) + "\"}";
+    return strdup(err.c_str());
+  } catch (const std::exception &e) {
+    std::string err = "{\"ok\":false,\"error\":\"" + json_escape(e.what()) + "\"}";
+    return strdup(err.c_str());
   } catch (...) {
     const char *err = "{\"ok\":false,\"error\":\"exception\"}";
     return strdup(err);

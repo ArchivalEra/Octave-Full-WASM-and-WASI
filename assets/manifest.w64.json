@@ -249,156 +249,6 @@
    "note": "R5 网络：进程内实现（同步 XHR），注册层是 webnet.js"
   },
   {
-   "name": "control-oct",
-   "kind": "octdir",
-   "base_url": "assets/octdir-w64/control",
-   "files": [
-    "__control_helper_functions__.oct",
-    "__control_slicot_functions__.oct",
-    "is_matrix.oct",
-    "is_real_matrix.oct",
-    "is_real_scalar.oct",
-    "is_real_square_matrix.oct",
-    "is_real_vector.oct",
-    "is_zp_vector.oct",
-    "lti_input_idx.oct"
-   ],
-   "mount_dir": "/usr/src/octave/m/forge/control/oct",
-   "deps": [],
-   "note": "Forge 4.1.3 纯 .m（314 个）+ 8 个基础编译件（is_*/lti_input_idx 等）。SLICOT 编译件在 MAIN_MODULE=1 下会崩页面故不发布，见 CLIBS.md 坑 11",
-   "aliases": [
-    "lti_input_idx",
-    {
-     "file": "__control_slicot_functions__",
-     "names": [
-      "__sl_ab01od__",
-      "__sl_ab04md__",
-      "__sl_ab08nd__",
-      "__sl_ab09hd__",
-      "__sl_ab09id__",
-      "__sl_ab09jd__",
-      "__sl_ab13ad__",
-      "__sl_ab13bd__",
-      "__sl_ab13dd__",
-      "__sl_ag08bd__",
-      "__sl_are__",
-      "__sl_ib01ad__",
-      "__sl_ib01cd__",
-      "__sl_ident__",
-      "__sl_mb05nd__",
-      "__sl_sb01bd__",
-      "__sl_sb02od__",
-      "__sl_sb03md__",
-      "__sl_sb03od__",
-      "__sl_sb04md__",
-      "__sl_sb04qd__",
-      "__sl_sb10ad__",
-      "__sl_sb10dd__",
-      "__sl_sb10ed__",
-      "__sl_sb10fd__",
-      "__sl_sb10hd__",
-      "__sl_sb10id__",
-      "__sl_sb10jd__",
-      "__sl_sb10kd__",
-      "__sl_sb10yd__",
-      "__sl_sb10zd__",
-      "__sl_sb16ad__",
-      "__sl_sb16bd__",
-      "__sl_sb16cd__",
-      "__sl_sg02ad__",
-      "__sl_sg03ad__",
-      "__sl_sg03bd__",
-      "__sl_tb01id__",
-      "__sl_tb01pd__",
-      "__sl_tb01ud__",
-      "__sl_tb04bd__",
-      "__sl_td04ad__",
-      "__sl_tg01ad__",
-      "__sl_tg01fd__",
-      "__sl_tg01hd__",
-      "__sl_tg01id__",
-      "__sl_tg01jd__",
-      "__sl_tg04bx__",
-      "__control_slicot_functions__"
-     ]
-    }
-   ]
-  },
-  {
-   "name": "geometry-oct",
-   "kind": "octdir",
-   "base_url": "assets/octdir-w64/geometry",
-   "files": [
-    "polybool_mrf.oct"
-   ],
-   "mount_dir": "/usr/src/octave/m/forge/geometry/oct",
-   "deps": [
-    "matgeom"
-   ],
-   "note": "Forge 4.1.0（.m + 1 编译件）"
-  },
-  {
-   "name": "miscellaneous-oct",
-   "kind": "octdir",
-   "base_url": "assets/octdir-w64/miscellaneous",
-   "files": [
-    "cell2cell.oct",
-    "partint.oct"
-   ],
-   "mount_dir": "/usr/src/octave/m/forge/miscellaneous/oct",
-   "deps": [],
-   "note": "Forge 1.3.3（.m + cell2cell/partint 编译件）"
-  },
-  {
-   "name": "optim-oct",
-   "kind": "octdir",
-   "base_url": "assets/octdir-w64/optim",
-   "files": [
-    "__bfgsmin.oct",
-    "__disna_optim__.oct",
-    "__max_nargin_optim__.oct",
-    "numgradient.oct",
-    "numhessian.oct"
-   ],
-   "mount_dir": "/usr/src/octave/m/forge/optim/oct",
-   "deps": [
-    "statistics",
-    "struct"
-   ],
-   "note": "Forge 1.6.3"
-  },
-  {
-   "name": "statistics-oct",
-   "kind": "octdir",
-   "base_url": "assets/octdir-w64/statistics",
-   "files": [
-    "editDistance.oct",
-    "fcnnpredict.oct",
-    "fcnntrain.oct",
-    "libsvmread.oct",
-    "libsvmwrite.oct",
-    "svmpredict.oct",
-    "svmtrain.oct"
-   ],
-   "mount_dir": "/usr/src/octave/m/forge/statistics/oct",
-   "deps": [],
-   "note": "Forge 1.7.3（.m + 7 编译件：libsvm/fcnn/editDistance）"
-  },
-  {
-   "name": "struct-oct",
-   "kind": "octdir",
-   "base_url": "assets/octdir-w64/struct",
-   "files": [
-    "cell2fields.oct",
-    "fieldempty.oct",
-    "fields2cell.oct",
-    "structcat.oct"
-   ],
-   "mount_dir": "/usr/src/octave/m/forge/struct/oct",
-   "deps": [],
-   "note": "Forge 1.0.18（.m + 编译件 .oct）"
-  },
-  {
    "name": "built-in-docstrings",
    "kind": "file",
    "url": "assets/data/built-in-docstrings",
@@ -417,15 +267,6 @@
    "note": "T1：11.3.0 的 etc 数据。built-in-docstrings 已由 build/render-docstrings.py 构建期预渲染（去掉 texinfo 标记 → help 走 plain text 分支，不需要运行时 makeinfo）"
   },
   {
-   "name": "installed_packages.m",
-   "kind": "file",
-   "url": "assets/data/installed_packages.m",
-   "sha256": "ffc43d7564efe808e3ada4fb633062b8028c84ae6d8f8088ed8b0a7fe036f3b2",
-   "deps": [],
-   "note": "T4：还原 upstream 的 installed_packages.m（fork 把读数据库的 16 行换成 3 行空赋值）",
-   "mount": "/usr/src/octave/m/pkg/private/installed_packages.m"
-  },
-  {
    "name": "macros.texi",
    "kind": "file",
    "url": "assets/data/macros.texi",
@@ -435,148 +276,12 @@
    "note": "T1：11.3.0 的 etc 数据。built-in-docstrings 已由 build/render-docstrings.py 构建期预渲染（去掉 texinfo 标记 → help 走 plain text 分支，不需要运行时 makeinfo）"
   },
   {
-   "name": "control",
-   "kind": "js",
-   "url": "assets/pkg/control.js",
-   "sha256": "a910009754e957d2955ecda4ec7dba432e731022a6d9ca43831d4caa380cacce",
-   "deps": [
-    "control-oct"
-   ],
-   "note": "Forge 4.1.3 纯 .m（314 个）+ 8 个基础编译件（is_*/lti_input_idx 等）。SLICOT 编译件在 MAIN_MODULE=1 下会崩页面故不发布，见 CLIBS.md 坑 11",
-   "aliases": [
-    "lti_input_idx"
-   ]
-  },
-  {
-   "name": "geometry",
-   "kind": "js",
-   "url": "assets/pkg/geometry.js",
-   "sha256": "2cde5f6e2c25c1e7d54a22c03192cb35e8d11042d2c79ca94fa704cfcbf4b456",
-   "deps": [
-    "matgeom",
-    "geometry-oct"
-   ],
-   "note": "Forge 4.1.0（.m + 1 编译件）"
-  },
-  {
-   "name": "matgeom",
-   "kind": "js",
-   "url": "assets/pkg/matgeom.js",
-   "sha256": "eb436608740496fab5291543efa5b57aff88d93db7f1999a0c1b0a8947336f1b",
-   "deps": [],
-   "note": "Forge 1.2.4（纯 .m）"
-  },
-  {
-   "name": "miscellaneous",
-   "kind": "js",
-   "url": "assets/pkg/miscellaneous.js",
-   "sha256": "9844a9351620ed99cc011e0adbb038a40607a9104106949fd6902a732581ca11",
-   "deps": [
-    "miscellaneous-oct"
-   ],
-   "note": "Forge 1.3.3（.m + cell2cell/partint 编译件）"
-  },
-  {
-   "name": "nan",
-   "kind": "js",
-   "url": "assets/pkg/nan.js",
-   "sha256": "ce74d322c588b14effcdb6422a3cc7f614b20b44f35c277946dc7c3886788a81",
-   "deps": [],
-   "note": "Forge 3.7.2（.m 部分；C 加速件见 2B）"
-  },
-  {
-   "name": "optim",
-   "kind": "js",
-   "url": "assets/pkg/optim.js",
-   "sha256": "5645fc8839233b9fd2c694aa7d04ca410683adcbebdf415dceba730b1a7cceb5",
-   "deps": [
-    "statistics",
-    "struct",
-    "optim-oct"
-   ],
-   "note": "Forge 1.6.3"
-  },
-  {
-   "name": "quaternion",
-   "kind": "js",
-   "url": "assets/pkg/quaternion.js",
-   "sha256": "c53dfd82f6a94081c5825cb3226e1e3223a2fd57c5af9b6eb713939f50cd8ef8",
-   "deps": [],
-   "note": "Forge 2.4.2（纯 .m）"
-  },
-  {
-   "name": "signal",
-   "kind": "js",
-   "url": "assets/pkg/signal.js",
-   "sha256": "346ad4cff2d35435ba61f98b9728322242f79459a508726b91b370f0fe1e4f37",
-   "deps": [
-    "control"
-   ],
-   "note": "Forge 1.4.6 纯 .m 部分（181 个 .m；R2 验收要求的包；依赖 control）"
-  },
-  {
-   "name": "splines",
-   "kind": "js",
-   "url": "assets/pkg/splines.js",
-   "sha256": "07f5deec09d742e5dcbb371c1f5f52c38e8bae8b7bf241ccdc4c6f03383acb47",
-   "deps": [],
-   "note": "Forge 1.3.5（纯 .m）"
-  },
-  {
-   "name": "statistics",
-   "kind": "js",
-   "url": "assets/pkg/statistics.js",
-   "sha256": "2b705b35222f85908dd9a32eb8fce970e4b751ff1ba90ad19c67154d821901fb",
-   "deps": [
-    "statistics-oct"
-   ],
-   "note": "Forge 1.7.3（.m + 7 编译件：libsvm/fcnn/editDistance）"
-  },
-  {
-   "name": "struct",
-   "kind": "js",
-   "url": "assets/pkg/struct.js",
-   "sha256": "d1a555414d7d347034119018843309805888d9f1d388f85033df1e20f26ad64c",
-   "deps": [
-    "struct-oct"
-   ],
-   "note": "Forge 1.0.18（.m + 编译件 .oct）"
-  },
-  {
-   "name": "tsa",
-   "kind": "js",
-   "url": "assets/pkg/tsa.js",
-   "sha256": "f6926d439c8777d70a63030d9266ae88cc5cb46090d23917d9a9b49cb1edc643",
-   "deps": [
-    "nan"
-   ],
-   "note": "Forge 4.6.3"
-  },
-  {
-   "name": "forge",
-   "kind": "js",
-   "url": "assets/m/forge.js",
-   "sha256": "972a5b4a54658939bb680812298335d3c24aced196b41fa0c6f36951331439cb",
-   "deps": [],
-   "note": "Forge **按需安装**助手（issue 64 / 设计稿 NOTES-forge-ondemand §3）：__forge_install__ 把已下载的包 tarball 用引擎内建 gunzip+untar 解包，并按 `pkg install` 的真实布局落盘（inst/ 上提 + 元数据落包根 + 拒异架构 .oct）。由 assets-loader 的 install() 经 eval_string 调用。",
-   "addpath": "/usr/src/octave/m/forge"
-  },
-  {
    "name": "lanetest",
    "kind": "js",
    "url": "assets/m/lanetest.js",
    "sha256": "27a59fe9cfc64a9a8c1e2d8109fb34e7cc057c633a08c906e3ac4bd2a3e1a8a3",
    "deps": [],
    "note": "资产车道自检"
-  },
-  {
-   "name": "pkgfix",
-   "kind": "js",
-   "url": "assets/m/pkgfix.js",
-   "sha256": "d7030fc35da6736c9bb96acb0e8ffcfe16afd2fc373dd089cf524446a43c1ad6",
-   "deps": [],
-   "note": "T4：从磁盘现状生成 pkg 数据库（复用官方 get_description，故必须挂在 m/pkg/ 以解析 private 函数）。⚠️ mount 是**声明**：换装/打包脚本必须读它，不许猜 m/<名字> （2026-09-23 就是猜错这个把 pkg 弄坏了）。",
-   "mount": "/usr/src/octave/m/pkg"
   },
   {
    "name": "plotbridge",
@@ -614,7 +319,7 @@
    "name": "webfile",
    "kind": "js",
    "url": "assets/m/webfile.js",
-   "sha256": "b19bd541851bf7a513cfb82bd0cc4ebb118102b20555166ba714805ae0151184",
+   "sha256": "f3f2df526fd47f1af7556af3d7751bf144840bd7330da05753c766261221bf34",
    "deps": [],
    "note": "T3：copyfile/movefile/ls 的进程内实现（无 shell；浏览器没有 cp/mv/ls）"
   },
@@ -652,7 +357,7 @@
    "name": "webshell",
    "kind": "js",
    "url": "assets/m/webshell.js",
-   "sha256": "a3ff551408b9d44fe4c54d82e36f6c23e4bf00129b3de46e8cfcd08b05f30291",
+   "sha256": "a19324a551995e11aee5469990e43fa16678dacfe816241be49aa1ecc510e9c1",
    "deps": [
     "webio"
    ],
@@ -662,7 +367,7 @@
    "name": "webshims",
    "kind": "js",
    "url": "assets/m/webshims.js",
-   "sha256": "d3a143389cecdc698494b4fd159eef8554fa95202aa8062ff6f816c4b28cc5b9",
+   "sha256": "d8e402ed8bc93fd7b6f216c746fa024668808db8a94a3eb736de3ae39b7baa7f",
    "deps": [],
    "note": "R1/R0（2026-09-24，外部审核方案）：无 shell 构建下 shell 入口的清晰报错覆写（popen.m/system.m）。只影响解释器名字解析（C++ 内部直接调 octave::popen()，不被拦）；必须随页面装载——覆写要在路径前面才遮得住内建。"
   }
@@ -670,7 +375,7 @@
  "_lane": {
   "for": "w64",
   "why": "`.oct`（oct/octdir）分档 + 产物烤的 install 前缀改口；其余与基础清单逐字相同",
-  "rewritten": 26,
+  "rewritten": 17,
   "mount_prefix": [
    "/src/work/octave-install",
    "/src/work/octave-install-6012-w64"

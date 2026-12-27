@@ -37,7 +37,7 @@ build/113/atomics_scan.py --selftest
 build/113/check-lane-purity.py --selftest
 build/113/check-lanes-single-source.py --selftest
 build/113/check-ci-bootstrap.sh --selftest
-build/forge-fetch.py --selftest
+build/113/pack-forge-pkg.py --selftest
 build/113/check-einfacht-upgrade.sh --selftest
 build/113/check-one-line-two-products.sh --selftest
 build/113/var-audit.mjs --selftest
@@ -54,8 +54,6 @@ build/113/hotpath.py --selftest
 build/113/wasm_symbols.py --selftest
 build/113/stage-oct-by-manifest.py --selftest
 build/113/make-lane-manifest.py --selftest
-build/113/check-forge-catalog.py --selftest
-build/extra-content/check-content-port.py --selftest
 build/113/unpatch-ax-pthread.py --selftest
 build/113/lane-shim.sh --selftest
 build/113/patch-openblas-f77-ret.py --selftest

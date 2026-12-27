@@ -15,7 +15,6 @@ OUT=/tmp/glue-selftest.out
 # 前置条件：把胶水目录放进 path（浏览器侧由资产加载器做同样的事）
 "$OCTAVE" --norc --quiet --no-window-system --eval "
 addpath ('$REPO/build/webfile');
-addpath ('$REPO/build/pkgfix');
 addpath ('$REPO/build/plotbridge');   # 候选 4 起：字段表/调色板的 %!test 也在这里跑
 addpath ('$REPO/build/webaudio');     # 候选 5 起：播放状态机的 %!test
 # webshims（2026-10-13，工单 66）：__makeinfo__ 覆写与它的纯函数内核在这里。

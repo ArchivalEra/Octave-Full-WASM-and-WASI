@@ -76,7 +76,7 @@ WASI_LIBS=(-lwasi-emulated-getpid -lwasi-emulated-mman -lwasi-emulated-process-c
   -I"$REPO_ROOT/embed" -I"$INC_DIR/octave" -I"$INC_DIR" \
   -c "$REPO_ROOT/embed/oct_embed.cc" -o "$OUT_DIR/oct_embed.o"
 "$CXX" -std=c++17 -O2 -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false -mllvm -wasm-enable-sjlj "${WASI_DEFS[@]}" \
-  -I"$INC_DIR/octave" -I"$INC_DIR" \
+  -I"$INC_DIR/octave" -I"$INC_DIR" -I"$WASI32_DEPS/include" \
   -c "$REPO_ROOT/wasi32/wasi32_builtins.cc" -o "$OUT_DIR/wasi32_builtins.o"
 "$AR" rcs "$OUT_DIR/liboctave_embed.a" "$OUT_DIR/oct_embed.o" "$OUT_DIR/wasi32_builtins.o"
 

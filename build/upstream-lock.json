@@ -1,5 +1,5 @@
 {
- "_comment": "上游 lock-tarball 清单（仓库架构批 B2）——无官方 GitHub git 的库以 URL+位置+sha256 钉版（同 forge-fetch 体例）；有官方 git 的在 .gitmodules（upstream/ submodule）。mesa 243M 已退役不接入。suitesparse 对官方 v5.4.0 tag 零差异 ⇒ tag 即现役，无补丁分支。",
+ "_comment": "上游 lock-tarball 清单（仓库架构批 B2）——无官方 GitHub git 的库以 URL+位置+sha256 钉版；有官方 git 的在 .gitmodules（upstream/ submodule）。mesa 243M 已退役不接入。suitesparse 对官方 v5.4.0 tag 零差异 ⇒ tag 即现役，无补丁分支。",
  "locked": [
   {
    "name": "lapack",

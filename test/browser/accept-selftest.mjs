@@ -7,7 +7,7 @@
 // ── 这一套在验什么 ──────────────────────────────────────────────────────────
 // 把**仓库里早就写好的** `%!test` 断言真正跑起来。它们分布在：
 //     build/webfile/*.m   （10 个文件：copyfile/movefile/ls + __wf_* 助手）
-//     build/pkgfix/*.m    （4 个有断言的：__pkgfix_basename__/forge_root/local_list/make_packinfo）
+//     build/plotbridge/*.m / build/webshims/*.m
 // 在这之前，全仓 `test/browser/*.mjs` **一次都没调用过 Octave 的 `test`** —— 那些断言
 // （`cp -r` 的嵌套规则、rename 回退、packinfo 布局…）是"写了但不执行的债"。
 //
@@ -58,8 +58,8 @@ function check(ok, label, detail) {
   console.log(`${ok ? 'PASS' : 'fail'} | ${label.padEnd(46)} :: ${detail ?? ''}`);
 }
 
-// ① 装资产：webfile（不在启动清单里）与 pkgfix（启动清单里有，显式装载更明确）
-for (const a of ['webfile', 'pkgfix']) {
+// ① 装资产：webfile（不在启动清单里）
+for (const a of ['webfile']) {
   const r = await page.evaluate(async (n) => {
     try { await window.OctaveAssets.load(n); return 'ok'; } catch (e) { return 'ERR ' + String(e); }
   }, a);

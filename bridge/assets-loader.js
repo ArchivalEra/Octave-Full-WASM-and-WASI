@@ -49,20 +49,6 @@
     let readyFn = isReady || function () { return global.__octaveReady === true; };
 
     let manifest = null;
-    // ── Forge 按需拉取状态（设计稿 §3）——每实例一份（与 manifest/loaded 同款纪律）──
-    let _catalog = null;        // 已读到的货架目录（缓存）
-    let _catalogP = null;       // 读取中的 promise（去重）
-    let _catalogByName = {};    // name → pack 条目
-    let _catalogSourceOverride = null;   // ★ 测试注入面（见 catalog() 上方注释）
-    let installSeen = {};       // 安装去重（同实例内）
-    // ── 给 `.m` 侧观察的**安装结果账**（T4，2026-10-12）──────────────────────────
-    //   为什么需要：`pkg load <货架上的包>` 在 `.m` 侧只能"点火"（`__web_run_js__` 即返），
-    //   而落盘是**异步**的 ⇒ `.m` 必须能分辨四种终态：装好了 / 装失败（带原因）/
-    //   货架上没有 / 货架读不到。这三样跟 available/loaded 一起进 /tmp/webassets.json。
-    //   读它的：build/pkgfix/__webassets_info__.m 与 build/pkgfix/__websource_of__.m。
-    let installError = {};      // name → 失败原因（成功时删）
-    let catalogMiss = {};       // name → 1（货架**读成功**但确实没这个包）
-    let catalogState = 'unread'; // unread | ok | fail —— miss 是不是终态取决于它
     let byName = {};
     let loaded = {};       // name -> {files: n, addpath: [...]}
     let inflight = {};     // name -> Promise
@@ -271,7 +257,6 @@
             layers.pyodide = { ready: true, kind: 'python', base: pBase,
                                version: py.version, bytes: p.size };
             log('能力层就绪：pyodide ' + py.version + '（含 sympy）');
-            publish();
             return layers.pyodide;
           });
         }, function (e) {
@@ -279,18 +264,9 @@
                           + (e && e.message ? e.message : e));
         });
       }
-      // ★ mail/049 契约事故修正（2026-10-20）：旧文案「未知的能力层」是误导——
-      //   llvm-wasm 不是「未知」，是**不归 install 管**（执行域错配：工具链是
-      //   compile-worker 的编译现场用的，不是 MEMFS/addpath 语义——方案 B 裁决，
-      //   工具链归 DownloadStore + compile-worker）。role 字段进 schema 后这里
-      //   先读 role（表未升级时按 name 白名单兜底，两层都指向同一个答案）。
-      let isToolchain = (p.role === 'toolchain') || (p.name === 'llvm-wasm');
-      if (isToolchain) {
-        // 文案按**角色**说，不点名具体工具链内容（llvm-wasm 是 clang/lld/sysroot，
-        // omc 是 Modelica 编译器——第二例进来时旧文案会撒谎，mail/056 实测抓到）。
+      if (p.role === 'toolchain') {
         return Promise.reject(errCode('NOT_INSTALLABLE',
-          p.name + ' 是编译工具链（role:toolchain），由下载管理（DownloadStore）'
-          + ' + 编译 Worker 使用——不走装载。UI 侧请走下载界面。'));
+          p.name + ' 是编译工具链（role:toolchain），不走装载。'));
       }
       return Promise.reject(errCode('LAYER_NOT_IMPLEMENTED',
         '该能力层的装载尚未实现：' + p.name + '（当前已实现：pyodide 语言桥）'));
@@ -454,7 +430,6 @@
 
       inflight[name] = p.then(function (r) {
         delete inflight[name];
-        afterLoad(name);
         listeners.forEach(function (f) {
           try { f(name, r); }
           catch (e) {
@@ -472,477 +447,210 @@
       return inflight[name];
     }
 
-    // ── 装载成功后：账本落盘 + **把 pkg 数据库重新对齐**（小口子 4）────────────────
-    // 为什么必须重对齐：pkg 的数据库是**启动时**由 `__pkgfix_sync_db__()` 从磁盘现状生成的一次
-    // 快照。按需装载的包（`await OctaveAssets.load('statistics')`）在那一刻还没落盘 ⇒
-    // `pkg list` 永远说 "no packages installed"、`pkg load statistics` 说
-    // **"is not installed"**（实测 —— 而 statistics 明明已经装好了）。
-    // ⇒ 每次装完**包**（`assets/pkg/*.js`）就重跑一次 sync，数据库随时反映现状。
-    // ⚠️ 只在包装载后做：boot 期间的前几个基础设施资产可能早于 Octave 就绪，那时 eval 是危险的。
-    function afterLoad (name) {
-      publish();
-      try {
-        let a = byName[name];
-        let isPkg = !!(a && typeof a.url === 'string' && a.url.indexOf('assets/pkg/') === 0);
-        let M = Msafe();
-        if (isPkg && readyFn() === true && M && M.eval_string) {
-          let rc = M.eval_string(
-            "if (exist ('__pkgfix_sync_db__') == 2) " +
-            "try; __pkgfix_sync_db__ (); catch e; " +
-            "warning('__pkgfix_sync_db__ failed (%s): %s', '" + name.replace(/'/g, "''") + "', e.message); end; end");
-          if (rc !== 0 && global.console && console.warn) {
-            console.warn('[assets] afterLoad 重对齐 pkg 数据库返回非零退出码（资产=' + name + '，rc=' + rc + '）');
-          }
-        }
-      } catch (e) {
-        if (global.console && console.warn) {
-          console.warn('[assets] afterLoad 重对齐 pkg 数据库失败（资产=' + name + '）:', e);
-        }
+    // ── 最小原生 `pkg` 导入辅助：dylink.0 架构判据（与 build/113/oct-arch.py 同源）───
+    function readUleb(bytes, pos) {
+      let val = 0, shift = 0;
+      while (pos < bytes.length) {
+        let b = bytes[pos++];
+        val |= (b & 0x7f) << shift;
+        if (!(b & 0x80)) return { val: val, pos: pos };
+        shift += 7;
       }
+      throw errCode('UNPACK_FAILED', 'dylink.0 LEB128 截断');
     }
 
-    // 为什么要落文件：Octave 的解释器**看不见 JS 的加载器对象**，而"包可见性"这件事必须能从
-    // `.m` 侧问出来（否则 `pkg load statistics` 只会说一句误导人的 "is not installed" ——
-    // statistics 明明就在 assets/ 里等着被装）。落一个小 JSON 是最省事又无副作用的桥
-    //（`jsondecode` 本构建可用，见批次 1a）。
-    // ⚠️ 读它的是 `build/pkgfix/__webassets_info__.m`；**只在 init 之后与每次装载成功之后**刷新，
-    //    失败不致命（try 全兜住）—— 这个文件只是"给人看的账"，不该弄坏任何主流程。
-    function publish () {
-      try {
-        let f = (Msafe() && Msafe().FS) || null;
-        if (!f || !f.writeFile) return;
-        // Forge 包（`assets/pkg/<名字>.js`）单独分出来：`pkg list` 只关心"包"，
-        // 不该把 `plotbridge`/`doc-cache` 这类**基础设施资产**当成可选包列给用户看。
-        function pkgs (names) {
-          return names.filter(function (n) {
-            let a = byName[n];
-            return !!(a && typeof a.url === 'string' && a.url.indexOf('assets/pkg/') === 0);
-          });
-        }
-        let av = Object.keys(byName), ld = Object.keys(loaded);
-        f.writeFile('/tmp/webassets.json', JSON.stringify({
-          available: av, loaded: ld,
-          pkg_available: pkgs(av), pkg_loaded: pkgs(ld),
-          // T4：货架侧的三样观察值（`pkg load <未随站包>` 靠它们分辨终态，见 __websource_of__.m）
-          catalog_state: catalogState,
-          catalog_packs: Object.keys(_catalogByName),
-          install_error: installError,
-          catalog_miss: Object.keys(catalogMiss),
-          stamp: Date.now()
-        }));
-      } catch (e) {
-        if (global.console && console.warn) {
-          console.warn('[assets] publish 写入 /tmp/webassets.json 失败:', e);
-        }
+    function octArchOfBytes(bytes) {
+      if (bytes.length < 8 || bytes[0] !== 0x00 || bytes[1] !== 0x61 || bytes[2] !== 0x73 || bytes[3] !== 0x6d) {
+        return 'unknown';
       }
+      let p = 8;
+      while (p < bytes.length) {
+        let sid = bytes[p++];
+        let sz = readUleb(bytes, p);
+        p = sz.pos;
+        let end = p + sz.val;
+        if (sid === 0) {
+          let nlen = readUleb(bytes, p);
+          let name = new TextDecoder().decode(bytes.subarray(nlen.pos, nlen.pos + nlen.val));
+          let q = nlen.pos + nlen.val;
+          if (name === 'dylink.0') {
+            while (q < end) {
+              let sub = bytes[q++];
+              let ssz = readUleb(bytes, q);
+              q = ssz.pos;
+              let payEnd = q + ssz.val;
+              if (sub === 6) { // TARGET_FEATURES
+                let k = q;
+                while (k < payEnd) {
+                  let flen = readUleb(bytes, k);
+                  let feat = new TextDecoder().decode(bytes.subarray(flen.pos, flen.pos + flen.val));
+                  k = flen.pos + flen.val;
+                  if (feat === 'wasm64') return 'wasm64';
+                }
+              }
+              q = payEnd;
+            }
+            return 'wasm32';
+          }
+        }
+        p = end;
+      }
+      return 'unknown';
     }
 
-    // ── browse/statusOf 的共享内核 ────────────────────────────────────────────
-    // 条目 → Entry（判决书 §3）：三属性 + 版本候选 + 描述。**一条产地**（statusOf 的三属性
-    // 判据与 browse 的 Entry 同源 —— 同一事实不允许两个出口两个答案，N6 的教训）。
-    function _browseEntry (p) {
-      let content = p.content || p.kinds || [];
-      let fromSource = content.indexOf('src') >= 0;
-      let ha = hostArchOf(null);
-      let archBad = !!(p.arch && ha && p.arch !== ha);
-      // 版本候选（表带 versions[] 才有；老表 ⇒ undefined，别编）
-      let versions = null;
-      if (p.versions && p.versions.length) {
-        versions = p.versions.map(function (c) {
-          let cv = { version: c.version, stage: c.stage || 'staged' };
-          if (cv.stage !== 'staged') {           // withheld（schema 词表仅两值；非 staged 一律按 withheld 形状如实带 cause）
-            cv.stage = 'withheld';
-            cv.withheld_cause = c.withheld_cause || 'unknown';
-          } else {
-            if (c.form) cv.form = c.form;
-            if (c.content) cv.content = c.content;
-            if (c.arch) cv.arch = c.arch;
-            if (c.requires) cv.requires = c.requires;
-            if (c.size) cv.size = c.size;
+    function readOctEntriesFromTar(tarBytes) {
+      let entries = [];
+      let p = 0;
+      let pendingLong = '';
+      let dec = new TextDecoder();
+      while (p + 512 <= tarBytes.length) {
+        let allZero = true;
+        for (let i = 0; i < 512; i++) {
+          if (tarBytes[p + i] !== 0) { allZero = false; break; }
+        }
+        if (allZero) break;
+        let nameRaw = tarBytes.subarray(p, p + 100);
+        let nameEnd = nameRaw.indexOf(0);
+        let name = dec.decode(nameEnd >= 0 ? nameRaw.subarray(0, nameEnd) : nameRaw);
+        let prefRaw = tarBytes.subarray(p + 345, p + 500);
+        let prefEnd = prefRaw.indexOf(0);
+        let prefix = dec.decode(prefEnd >= 0 ? prefRaw.subarray(0, prefEnd) : prefRaw);
+        if (prefix) name = prefix + '/' + name;
+        let sizeRaw = tarBytes.subarray(p + 124, p + 136);
+        let sizeStr = dec.decode(sizeRaw).replace(/\0/g, '').trim();
+        let size = sizeStr ? parseInt(sizeStr, 8) : 0;
+        let typeflag = String.fromCharCode(tarBytes[p + 156]);
+        p += 512;
+        if (typeflag === 'L') {
+          pendingLong = dec.decode(tarBytes.subarray(p, p + size)).replace(/\0+$/, '');
+          p += Math.ceil(size / 512) * 512;
+          continue;
+        }
+        if (pendingLong) { name = pendingLong; pendingLong = ''; }
+        if ((typeflag === '0' || typeflag === '\0' || typeflag === '7') && /\.oct$/i.test(name)) {
+          entries.push({ name: name, bytes: tarBytes.subarray(p, p + size) });
+        }
+        p += Math.ceil(size / 512) * 512;
+      }
+      return entries;
+    }
+
+    function gunzipForScan(u8) {
+      if (u8.length < 2 || u8[0] !== 0x1f || u8[1] !== 0x8b) return Promise.resolve(u8);
+      if (typeof global.DecompressionStream !== 'function') {
+        throw errCode('UNPACK_FAILED', '浏览器缺少 DecompressionStream("gzip")，无法预检压缩包架构');
+      }
+      let stream = new Response(u8).body.pipeThrough(new global.DecompressionStream('gzip'));
+      return new Response(stream).arrayBuffer().then(function (ab) { return new Uint8Array(ab); });
+    }
+
+    function verifyTarballArch(u8, hostArch) {
+      return gunzipForScan(u8).then(function (tarBytes) {
+        let octs = readOctEntriesFromTar(tarBytes);
+        for (let i = 0; i < octs.length; i++) {
+          let e = octs[i];
+          let dirMatch = e.name.match(/(?:^|\/)(wasm32|wasm64)-unknown-emscripten-api-v\d+\//);
+          if (dirMatch && dirMatch[1] !== hostArch) {
+            throw errCode('ARCH_MISMATCH', '包内目录架构不匹配：' + e.name + '（宿主 ' + hostArch + '）');
           }
-          return cv;
+          let gotArch = octArchOfBytes(e.bytes);
+          if (gotArch !== hostArch) {
+            throw errCode('ARCH_MISMATCH', '包内 .oct 架构不匹配：' + e.name + ' 是 ' + gotArch + '（宿主 ' + hostArch + '）');
+          }
+        }
+        return octs.length;
+      });
+    }
+
+    function inputToBytes(input, opts) {
+      if (typeof input === 'string') {
+        let nameHint = (opts && opts.filename) || input.split('/').pop().split('?')[0] || 'package.tar.gz';
+        return fetch(input).then(function (r) {
+          if (!r.ok) throw errCode('ASSET_FETCH_FAILED', '取包失败 ' + input + ' → HTTP ' + r.status);
+          return r.arrayBuffer().then(function (ab) { return { bytes: new Uint8Array(ab), filename: nameHint }; });
         });
       }
-      // 状态聚合（按当前解析出的那一版 = 条目顶层标量）：
-      //   installed > blocked（arch 不符）> blocked（该版 withheld）> available
-      let why = [];
-      let st = 'available';
-      if (archBad) { st = 'blocked'; why.push('arch ' + p.arch + ' ≠ 宿主 ' + ha); }
-      let topCand = versions
-        ? versions.filter(function (c) { return c.version === p.version; })[0] : null;
-      if (topCand && topCand.stage === 'withheld') {
-        if (st !== 'blocked') st = 'blocked';
-        why.push('选中版本 ' + p.version + ' 未 stage（' + (topCand.withheld_cause || '?') + '）');
+      if (input instanceof Uint8Array) {
+        return Promise.resolve({ bytes: input, filename: (opts && opts.filename) || 'package.tar.gz' });
       }
-      let installedKey = loaded['forge:' + p.name] || loaded['layer:' + p.name] || loaded[p.name];
-      if (installedKey) st = 'installed';
-      if (p.requires && p.requires.length) why.push('requires: ' + p.requires.join(','));
-      return {
-        name: p.name,
-        version: p.version,
-        // 三属性（与 statusOf 同一判据 —— 见上，一条产地）
-        fromSource: fromSource,
-        compatible: !archBad,
-        installed: !!installedKey,
-        // 包级透传（内容仓 mail/029/030；缺省空值不省键 ⇒ UI 恒可渲染）
-        description: p.description || '',
-        links: p.links || [],
-        // 版本候选集（逐候选如实：staged 带派生轴、withheld 只带 cause —— 不许编）
-        versions: versions,
-        state: st, why: why,
-        // 派生细节（诊断用；UI 不必读）
-        detail: { arch: p.arch || null, hostArch: ha || null,
-                  content: content, form: p.form || null,
-                  // ★ consumer 透传（2026-10-25，MSL 并入需要）：UI 要判"这条服务哪个
-                  //   引擎车道"（omc 车道栈 vs octave 车道栈）；缺省 = ["octave"]。
-                  consumer: (p.consumer && p.consumer.length) ? p.consumer.slice() : ['octave'],
-                  kind: p.kind || null, role: p.role || null,
-                  // ★ files 透传（工单 69，mail/090，2026-10-26）：tree 条目的**下载闭包**
-                  //   （文件名 → {bytes,sha256}；无键 = 合法，UI 拿它自算闭包预算）。
-                  //   size 一并透传：闭包预算 ≠ 目录和是设计，UI 要能对出这个差。
-                  files: p.files || null, size: (typeof p.size === 'number') ? p.size : null,
-                  acceleration: fromSource ? 'not-built' : 'none-needed' }
-      };
+      if (input instanceof ArrayBuffer) {
+        return Promise.resolve({ bytes: new Uint8Array(input), filename: (opts && opts.filename) || 'package.tar.gz' });
+      }
+      if (input && typeof input.arrayBuffer === 'function') {
+        let fn = (opts && opts.filename) || input.name || 'package.tar.gz';
+        return input.arrayBuffer().then(function (ab) { return { bytes: new Uint8Array(ab), filename: fn }; });
+      }
+      return Promise.reject(errCode('NOT_INSTALLABLE', 'installPackage 仅支持 URL / File / Blob / ArrayBuffer / Uint8Array'));
     }
 
     let API = {
       OCTAVE_M: OCTAVE_M,
       init: function (url) {
-        // ★ B6：**没显式给清单时按档取**（w64 = `assets/manifest.w64.json`）。
-        //   为什么必要（实测踩到）：`window.OctaveAssets` 是**全局默认实例**（A2 之前的别名，
-        //   套件/工具还在用它）—— 它不知道选档，默认拉基础档清单 ⇒ 线程档会把**基础档的 `.oct`**
-        //   装进 FS ⇒ dlopen 报 `failed to load Incompatible version or missing dependencies`
-        //   （accept-113-assets 12/4、accept-113-oct 3/5 的现场）。这里让默认值也跟着档走。
         url = url || (global.octaveLanePlan && global.octaveLanePlan.manifest) || url;
         if (manifest) return Promise.resolve(manifest);
         return fetchJSON(url || MANIFEST_URL).then(function (m) {
           manifest = m;
           (m.assets || []).forEach(function (a) { byName[a.name] = a; });
           log('清单就绪：' + Object.keys(byName).length + ' 个资产');
-          publish();                      // 账本落盘：`__webassets_available__()` 读它
           return manifest;
         });
       },
       list: function () { return Object.keys(byName); },
       describe: function (name) { return byName[name] || null; },
       isLoaded: function (name) { return !!loaded[name]; },
-      // ★ **三属性状态**（2026-10-16 用户点令「一个内容应该有三个属性」）：
-      //   fromSource（是否从源码构建）· compatible（是否兼容本宿主）· installed（是否已安装）。
-      //   三条**各自独立**、**全部派生**（不手写、不新增目录字段）——判据如下：
-      //     · fromSource：包**带 `src`**（`content`/`kinds` 含 src）⇒ 加速件是"源码"
-      //       ⇒ 本构建**不编**（无 mkoctfile）⇒ 值 = true 表示"要用源码才有加速件/或有源码未编"。
-      //       ⚠️ 与 `content` 同源（`m`/`src`/`oct` 是包内源的构成）——**不是**第二份真值。
-      //     · compatible：**架构界**（`arch` 与宿主档一致；无 arch ⇒ 无架构概念 ⇒ 兼容）+
-      //       **Octave 版本约束**（`requires`，若目录带）。不兼容 ⇒ install 会响亮拒绝。
-      //     · installed：**会话态**（`loaded[name]`）—— 就是"这次会话装没装"。
-      //   返回对象；查无此包 ⇒ null（不编一个"全 false"的假状态）。
-      statusOf: function (name) {
-        // ⚠️ 取数优先级（实测踩过）：**目录条目优先** —— 随站清单（`byName`）里的条目用
-        //   `kind`（单值）而不是 `content`（多值数组），先取它会得到 `content: []`。
-        //   ⚠️ 目录还没读（`_catalogByName` 空，例如刚起的实例 / 注入实例）⇒ 回退随站清单，
-        //   且**该条目也在货架上时**以货架那条为准（货架才带 content/arch/requires）。
-        //   两边都没有 ⇒ null（查无此内容，不编假状态）。
-        let p = _catalogByName[name] || byName[name] || null;
-        if (!p) return null;
-        // ★ 2026-10-17 起：三属性判据与 browse() 共用 `_browseEntry` 这**一条产地**
-        //   （N6 的教训：同一事实两个出口两个答案）。本方法保持同步 + 旧返回形状
-        //   （老套件/UI 在用）；多出来的键（description/links/versions/state/why）是纯增量。
-        return _browseEntry(p);
-      },
       loaded: function () { return Object.keys(loaded); },
-      // ★ `browse()` —— 市场读面的**async 正门**（NOTES-market-design §3/§5 第 5 步；
-      //   内容仓 mail/028 §④ 点令上调优先级 + mail/029 请把 description/links 带出）。
-      //   为什么是它而不是 statusOf：statusOf 是**同步方法但依赖异步缓存**（接口缺陷，
-      //   设计判决点名）⇒ 读货架必须走 async 正门；statusOf 留作兼容视图（同步、目录已读时用）。
-      //   形状 = 判决书 §3 的 Entry[]：name/version + 三属性（fromSource/compatible/installed）
-      //   + versions[]（逐候选：stage/derived/withheld_cause）+ description/links（包级透传）。
-      //   状态聚合（state/why）按**当前解析出的那一版**算；解析失败（全 withheld/全不符）
-      //   ⇒ state='blocked' + why 说明，**不抛**（读面不因单包异常挂掉整个列表）。
-      browse: function () {
-        return API.catalog().then(function (cat) {
-          let out = [];
-          (cat.packs || []).forEach(function (p) {
-            try { out.push(_browseEntry(p)); }
-            catch (e) {
-              if (global.console && console.warn) {
-                console.warn('[assets] browse 跳过异常条目（' + (p && p.name ? p.name : '?') + '）:', e);
-              }
-            }
-          });
-          return out;
-        });
-      },
-      // ★ 能力层查询（接缝 §5④）：`{pyodide:{ready:true,kind:'python',version,bytes}}`
       layers: function () { return layers; },
+      ensureLayer: function (name) { return installLayer({ name: name }); },
       onLoad: function (f) { listeners.push(f); },
       load: function (names) {
         let list = Array.isArray(names) ? names : [names];
         return API.init().then(function () {
           return list.reduce(function (chain, n) {
             return chain.then(function (acc) {
-              return loadOne(n).then(function () { acc.push(n); return acc; },
-                function (e) {
-                  // T4：随站资产的**装载失败**也是终态 ⇒ 落账（与 install() 同一张表）。
-                  //   不落账的后果：`.m` 侧的 `pkg load` 只能干等满轮询上限才吭声。
-                  installError[n] = String(e && e.message ? e.message : e).slice(0, 400);
-                  publish();
-                  throw e;
-                });
+              return loadOne(n).then(function () { acc.push(n); return acc; });
             });
           }, Promise.resolve([]));
         });
       },
-      // 便捷：把资产交给 Octave（在主线程可用时同步调用）
       eval: function (expr) { return Msafe().eval_string(expr); },
 
-      // ── Forge **按需拉取**（设计稿 build/113/NOTES-forge-ondemand.md §3）──────────
-      // 「货架」= 站点上的 `assets/forge-catalog.json`（构建期由 build/forge-catalog.py
-      // 从货架仓 `shelf/` 生成；版本按 **fork 的 Octave 版本**过滤、字节 sha 逐条核过）。
-      // 客户端**读它但不下载任何包字节** —— 谁 install 谁才拉。
-      // ★ **测试注入面**（2026-10-16，架构界套件要它）：让测试**在不碰站点**的前提下
-      //   把一份合成目录喂进来（`accept-arch-boundary` 的 A3/A4 靠它验"arch 不符 ⇒ 响亮拒绝"）。
-      //   为什么是公开方法而不是"内部钩子"：判据做在客户端，而客户端的输入就是目录 ⇒
-      //   "能换目录来源"是这个模块**本就该有的缝**（accept-install-verdict 的 V3/V4 也只差它）。
-      //   ⚠️ 只影响**本实例**（与 manifest/loaded 同款：全部状态收进工厂闭包）。
-      __catalogSource: function (src) { _catalogSourceOverride = src || null; },
-      catalog: function () {
-        if (_catalog) return Promise.resolve(_catalog);
-        if (_catalogP) return _catalogP;
-        if (typeof _catalogSourceOverride === 'function') {
-          // 注入路径：本源直接给一份目录对象（不 fetch）——同样走"填缓存 + 记账"两步，
-          // 这样注入目录与真目录在**后续所有判据**上同权（不是旁路）。
-          _catalogP = Promise.resolve()
-            .then(function () { return _catalogSourceOverride(); })
-            .then(function (c) {
-              _catalog = c || { packs: [] };
-              let byName3 = {};
-              (_catalog.packs || []).forEach(function (p) { byName3[p.name] = p; });
-              _catalogByName = byName3;
-              catalogState = 'ok';
-              publish();
-              return _catalog;
-            });
-          return _catalogP;
-        }
-        // ⚠️ 传**裸路径**（fetchJSON 内部会 withBase）—— 曾经这里又 withBase 一次，
-        //    base 为空时无害、非空时双拼（`/base//base/assets/…` ⇒ 404）。
-        //    由 accept-install-verdict 的 V3（同源子路径 base）首次暴露。
-        _catalogP = fetchJSON('assets/forge-catalog.json').then(function (c) {
-          _catalog = c || { packs: [] };
-          let byName2 = {};
-          (_catalog.packs || []).forEach(function (p) { byName2[p.name] = p; });
-          _catalogByName = byName2;
-          catalogState = 'ok';
-          publish();                              // 货架可读这件事本身也要进账本（T4）
-          return _catalog;
-        }, function (e) {
-          _catalogP = null;                       // 失败不缓存（下次可重试）
-          catalogState = 'fail';
-          publish();                              // 读不到 ≠ 货架没这个包（两态必须可分辨）
-          throw errCode('CATALOG_UNREADABLE', '读不到 Forge 货架（assets/forge-catalog.json）：' + e.message);
-        });
-        return _catalogP;
-      },
-
-      // install(name) —— 依赖闭包 → 逐个 fetch+sha 校验 → **委托引擎 gunzip+untar 解包**
-      //   → 按 `pkg install` 的真实布局落盘（inst/ 上提 + PKG_ADD + 元数据）→ addpath。
-      // ⚠️ 为什么不在 JS 里解 tar：引擎（wasm 内）已有真的 gunzip/untar（webio.cc，zlib+ustar），
-      //    `pkg install` 内部调的就是它们 —— 实测解真 tarball 211 文件。JS 侧零解析器。
-      // ⚠️ 为什么不调核心 `pkg install`：本构建下它坏（`dirlist(3): out of bound 2`，T0 spike
-      //    实测）⇒ 由本函数**直写**（正是布局复现那条路；对拍断见验收套件）。
-      // ⚠️ 只支持 kinds 里没有 'oct' 的包（纯 .m）：含预编译 .oct 的包要宿主预编 ⇒ v2。
-      //     ★ 2026-10-16 起：**含 .oct 的条目进目录时带 `arch`**，且这里会先判它与宿主档是否
-      //     一致（不一致 ⇒ 立即响亮拒绝，cause='arch-mismatch'）。判据见下面的 hostArch()。
-      install: function (name, opts) {
+      // 原生 GNU Octave pkg 唯一导入桥：字节 → dylink.0 架构强校验 → /tmp/*.tar.gz → pkg('install', '-local', ...) → unlink + webSync。
+      installPackage: function (input, opts) {
         opts = opts || {};
-        let onProgress = opts.onProgress || function () {};
-        installSeen = installSeen || {};
-        // ★ 架构界（裁决 2026-10-16 用户点令「楚河汉界」）：「要 dlopen 进宿主的东西」必须与
-        //   宿主**同架构**，否则立即响亮拒绝（早失败优于"装上了跑不了" —— 与
-        //   symbolic→pyodide 的硬依赖同款裁决）。只在两边都有值时才判（老站点/老宿主不拦）。
-        let hostArch = hostArchOf(opts);      // ← 单一产地（闭包级函数，statusOf 也用它）
-        let chain = API.catalog().then(function (cat) {
-          let plan = [], seen = {};
-          (function walk (n) {
-            if (seen[n]) return;
-            seen[n] = true;
-            let p = _catalogByName[n];
-            if (!p) {
-              // T4：货架**读成功**而查无此包 ⇒ 记进账本（这是**终态**：再等也不会出现）。
-              catalogMiss[n] = 1;
-              publish();
-              throw errCode('NOT_IN_ANY_LIST', '货架上没有包：' + n);
-            }
-            (p.deps || []).forEach(walk);
-            plan.push(p);
-          })(name);
-          onProgress({ phase: 'plan', plan: plan.map(function (p) { return p.name; }) });
-          // ★ 架构检查（含在闭包里，覆盖 deps 闭包里的每一条 —— 能力层条目不带 arch ⇒ 自然豁免）。
-          //    ★ kind:'engine' 条目**也豁免**（2026-10-20，mail/047 落地表后实测翻出）：
-          //    它的 arch = **lane 值**（w64/base —— 索引键非架构字面量，mail/031 裁决），
-          //    与宿主档名（wasm64/wasm32）**不同词表** ⇒ 字面比对必假红。楚河汉界管的是
-          //    "要 dlopen 进宿主的 .oct"（工单 66 的语义）；引擎（clang.wasm）是
-          //    compile-worker 的编译现场输入，不在那个语义里。role:'toolchain' 的
-          //    NOT_INSTALLABLE 拒绝在 installLayer 层（更早/更准确）。
-          if (hostArch) {
-            for (let _pi = 0; _pi < plan.length; _pi++) {
-              if (plan[_pi].kind === 'engine') continue;
-              let _pa = plan[_pi].arch;
-              if (_pa && _pa !== hostArch) {
-                let _m = '架构不匹配：' + plan[_pi].name + ' 需要 ' + _pa
-                       + '，当前宿主是 ' + hostArch + ' 档（它带要在宿主里 dlopen 的 .oct，必须同架构）';
-                let _err = errCode('ARCH_MISMATCH', _m);
-                _err.__verdict__ = { state: 'failed', name: plan[_pi].name,
-                                     cause: 'arch-mismatch', why: _m, retriable: false };
-                throw _err;
-              }
-            }
-          }
-          // ★ planOnly（©5 第③步）：**只算账不下载**（UI 预演"要拉多少"）。零网络字节。
-          //   判据：page.on('response') 在该调用期间**没有任何**对 assets/pkg|assets/forge 的响应。
-          if (opts.planOnly) {
-            let layers = plan.filter(function (p) { return p.form === 'tree'; })
-                             .map(function (p) { return { name: p.name, form: p.form, bytes: p.size }; });
-            let done = { state: 'ok', name: name, planOnly: true,
-                     installed: [], layers: layers,
-                     bytes: plan.reduce(function (a, p) { return a + (p.size || 0); }, 0) };
-            onProgress({ phase: 'done', plan: plan.map(function (p) { return p.name; }), planOnly: true });
-            return done;
-          }
-          // Forge 的 .m 包只依赖引擎内建的 gunzip/untar ⇒ 先确保它们在
-          // 先确保四样在（缺一不可，全部是**既有资产**，不新增机制）：
-          //   webio    —— 引擎内建 gunzip/untar（zlib/ustar，解包用）
-          //   webshell —— untar.m / gunzip.m 等 m 入口（把内建接上官方名字）
-          //   webfile  —— **无 shell 的 copyfile/movefile**（核心 copyfile 在本构建里会去
-          //                fork `cp -r`，无 shell ⇒ 必失败；这是本批实测踩到的坑）
-          //   forge    —— 安装助手 __forge_install__.m（本仓 build/forge/）
-          return API.load(['webio', 'webshell', 'webfile', 'forge'])
-            .then(function () { return plan.reduce(function (chain, p) {
-              return chain.then(function (acc) {
-                let key = (p.form === 'tree' ? 'layer:' : 'forge:') + p.name;
-                if (loaded[key]) { acc.push(p.name); return acc; }
-                // ★ 能力层（form:"tree"，接缝 §5④）：**不是包** ⇒ 不走 __forge_install__ 布局，
-                //   而是把运行时**挂进页面**（Pyodide 起实例），并记一个可用标记供 `.m` 侧查询。
-                //   为什么不做"解包到 FS"：Pyodide 是个**宿主侧运行时**（要 fetch 自己的
-                //   .wasm/.whl、要跨 worker），它的生命周期属于页面，不属于 Octave 的 MEMFS。
-                if (p.form === 'tree') {
-                  onProgress({ phase: 'layer', name: p.name, size: p.size });
-                  return installLayer(p).then(function (info) {
-                    loaded[key] = info;
-                    delete installError[p.name];
-                    onProgress({ phase: 'installed', name: p.name, layer: true });
-                    publish();
-                    acc.push(p.name);
-                    return acc;
-                  });
+        let hostArch = hostArchOf(opts);
+        let M = Msafe();
+        if (!M || !M.eval_string) {
+          return Promise.reject(errCode('ENGINE_NOT_READY', '引擎尚未就绪，不能安装包'));
+        }
+        return inputToBytes(input, opts).then(function (pkg) {
+          let checkP = (opts.checkArch === false)
+            ? Promise.resolve(0)
+            : verifyTarballArch(pkg.bytes, hostArch);
+          return checkP.then(function (nOct) {
+            return API.load(['webio', 'webshell', 'webfile', 'webshims']).then(function () {
+              let safeName = String(pkg.filename || 'package.tar.gz').replace(/[^A-Za-z0-9._-]/g, '_');
+              if (!/\.(tar\.gz|tgz|tar|zip)$/i.test(safeName)) safeName += '.tar.gz';
+              let tmpPath = '/tmp/' + safeName;
+              mkdirp('/tmp');
+              fs().writeFile(tmpPath, pkg.bytes);
+              try {
+                let scope = opts.global ? "'-global'" : "'-local'";
+                let rc = M.eval_string("pkg ('install', " + scope + ", '" + tmpPath.replace(/'/g, "''") + "');");
+                if (rc !== 0) {
+                  let msg = (typeof M.last_error_message === 'function' ? M.last_error_message() : '') || '';
+                  throw errCode('UNPACK_FAILED', 'pkg install 失败（rc=' + rc + '）：' + msg);
                 }
-                onProgress({ phase: 'fetch', name: p.name, size: p.size });
-                return fetchBinary(p.url).then(function (buf) {
-                  return sha256Hex(buf).then(function (hex) {
-                    if (p.sha256 && hex && hex !== p.sha256) {
-                      throw errCode('SHA_MISMATCH', '包校验失败 ' + p.name + '（期望 ' + p.sha256.slice(0, 12)
-                                      + '… 实得 ' + hex.slice(0, 12) + '…）—— 拒绝安装');
-                    }
-                    let tar = '/tmp/forge-' + p.name + '-' + p.version + '.tar.gz';
-                    fs().writeFile(tar, new Uint8Array(buf));
-                    onProgress({ phase: 'unpack', name: p.name });
-                    // 解包 + 按 `pkg install` 布局落盘：**引擎侧 m 助手**（build/forge/__forge_install__.m）
-                    //   —— 它内部调引擎内建 gunzip+untar（zlib/ustar，不写 JS tar 解析器），
-                    //      再把 inst/ 上提 + 元数据落包根 + 拒绝异架构 .oct（设计稿 §3/§4）。
-                    let M = Msafe();
-                    if (!M || !M.eval_string) throw errCode('ENGINE_NOT_READY', '引擎还没就绪，不能安装包');
-                    let pkgdir = '/usr/src/octave/m/forge/' + p.name;
-                    let rc = M.eval_string(
-                      "n = __forge_install__ ('" + tar + "', '" + p.name + "', '/usr/src/octave/m/forge');");
-                    if (rc !== 0) throw errCode('UNPACK_FAILED', '__forge_install__ 失败（rc=' + rc + '）：'
-                                                  + (M.last_error_message() || ''));
-                    addPaths([pkgdir]);
-                    // 让核心 pkg 数据库重扫（否则 `pkg list` 看不见新包）
-                    let syncRc = M.eval_string("if (exist('__pkgfix_sync_db__')) __pkgfix_sync_db__ (); end");
-                    if (syncRc !== 0) {
-                      throw errCode('PKG_SYNC_FAILED', '__pkgfix_sync_db__ 失败（rc=' + syncRc + '）：'
-                                    + (M.last_error_message() || ''));
-                    }
-                    loaded[key] = { files: 0, addpath: [pkgdir], forge: p };
-                    delete installError[p.name];   // T4：成功就要**清掉**旧失败（否则重试成功仍报错）
-                    onProgress({ phase: 'installed', name: p.name });
-                    publish();
-                    acc.push(p.name);
-                    return acc;
-                  });
-                });
-              });
-            }, Promise.resolve([])); })
-            .then(function (names) {
-              onProgress({ phase: 'done', installed: names });
-              // ★ Verdict（©5 第③步）：四态返回值是**值**，不是布尔。
-              //   旧字段 `name`/`installed` **逐一保留**（老套件/老代码在用）；
-              //   新键 = `state`（四态之一）+ `layers`（要拉的能力层）+ `bytes`。
-              // ★ N6 修复（2026-10-16，工单 68 / design-it-twice 的 ④ 方案发现）：
-              //   此前三字段是**字面量**（layers:[] / bytes:0 / acceleration:'not-built'）⇒
-              //   装 symbolic（闭包含 22 MB 的 Pyodide）也报 bytes:0；而 statusOf(:504) 与
-              //   planOnly(:630) 对同一事实**真算** —— 同一条事实两个出口两个答案。
-              //   ⇒ 复用 planOnly 的同一算法（闭包里的 plan 与真下载的字节一致）。
-              let _fetchedLayers = plan.filter(function (p) { return p.form === 'tree'; })
-                                       .map(function (p) { return { name: p.name, form: p.form, bytes: p.size }; });
-              let _fetchedBytes = plan.reduce(function (a, p) { return a + (p.size || 0); }, 0);
-              // acceleration 与 statusOf 走**同一个判据**（content 含 src ⇒ not-built，否则 none-needed）
-              let _entry = _catalogByName[name];
-              let _content = (_entry && (_entry.content || _entry.kinds)) || [];
-              let _accel = (_content.indexOf('src') >= 0) ? 'not-built' : 'none-needed';
-              return { state: 'ok', name: name, installed: names,
-                       layers: _fetchedLayers, bytes: _fetchedBytes,
-                       acceleration: _accel };
+                if (typeof M.webSync === 'function') M.webSync();
+                return { ok: true, filename: safeName, octCount: nOct, arch: hostArch };
+              } finally {
+                try { fs().unlink(tmpPath); } catch (e) {
+                  if (!(e && (e.errno === 44 || e.errno === 2))) {
+                    if (global.console && console.warn) console.warn('[assets] 清理临时包失败 ' + tmpPath, e);
+                  }
+                }
+              }
             });
-        });
-        // T4：**整条链**的失败都要落账（含"货架读不到"这种在 catalog() 就炸掉的路径）——
-        //   `.m` 侧等的是终态；只挂在后半段的话，网络错误会让它干等满 60 秒轮询上限。
-        // ★ 返回 Verdict（四态），并**同时保留旧语义**：reject 的 Error 仍按旧样（消息）抛，
-        //   但在其 `.verdict` 上带 {state,cause,why,retriable}（对我不想 catch 重做判断的调用方）。
-        return chain.then(null, function (e) {
-          let msg = String(e && e.message ? e.message : e).slice(0, 400);
-          installError[name] = msg;
-          publish();
-          let st = 'failed', why = msg, cause = 'unknown';
-          // ★ 分类读 e.code（UI mail/028 Q1，2026-10-17）：正则匹配中文消息是脆弱契约
-          //   （消息改一个字分类就错）；code 是 throw 时钉死的。映射表与既有 cause 词表逐字同值
-          //   —— 旧消费者（.m 侧 pkg.m 按消息前缀分流）照读 message，不受影响。
-          //   ★ 2026-10-17 补全（内容仓 mail/030 §Q1 点名）：原表只收 7 码，其余 7 码若从
-          //   install 链冒出（install 会先 API.load 基础资产 ⇒ load 路径的错也能传到这里）
-          //   会静默落 `cause:'unknown'`。⇒ 全 14 码进表 —— **每个 errCode 都有分类**
-          //   （"err.code 渲染文案 + __verdict__.cause 分类"两者不再不同源）。
-          //   状态映射口径：取字失败类 = failed（可重试的 fetch 失败，UI 可提示重试；
-          //   cannot-know 只保留给"连目录都读不到"——那是唯一真正"无从判断"的态）。
-          let _byCode = { ARCH_MISMATCH:        ['failed',      'arch-mismatch'],
-                          LANE_UNKNOWN:         ['failed',      'lane-unknown'],
-                          ADDPATH_FAILED:       ['failed',      'addpath-failed'],
-                          PKG_SYNC_FAILED:      ['failed',      'pkg-sync-failed'],
-                          NOT_INSTALLABLE:      ['failed',      'not-installable'],
-                          LAYER_NOT_IMPLEMENTED:['failed',      'layer-not-implemented'],
-                          FLAVOR_UNAVAILABLE:   ['failed',      'flavor-unavailable'],
-                          NOT_IN_ANY_LIST:      ['not-found',   'not-in-any-list'],
-                          CATALOG_UNREADABLE:   ['cannot-know', 'catalog-unreadable'],
-                          SHA_MISMATCH:         ['failed',      'sha-mismatch'],
-                          ENGINE_NOT_READY:     ['failed',      'engine-not-ready'],
-                          FS_NOT_READY:         ['failed',      'fs-not-ready'],
-                          UNPACK_FAILED:        ['failed',      'unpack-failed'],
-                          MODULE_NOT_READY:     ['failed',      'module-not-ready'],
-                          ASSET_FETCH_FAILED:   ['failed',      'asset-fetch-failed'],
-                          MANIFEST_FETCH_FAILED:['failed',      'manifest-fetch-failed'],
-                          LAYER_UNREACHABLE:    ['failed',      'layer-unreachable'],
-                          ASSET_NO_MOUNT:       ['failed',      'asset-no-mount'],
-                          JS_BUNDLE_NO_META:    ['failed',      'js-bundle-no-meta'],
-                          UNKNOWN_ASSET_KIND:   ['failed',      'unknown-asset-kind'] };
-          if (e && e.code && _byCode[e.code]) { st = _byCode[e.code][0]; cause = _byCode[e.code][1]; }
-          else if (/^架构不匹配：/.test(msg))          { st = 'failed';      cause = 'arch-mismatch'; }
-          else if (/^货架上没有包：/.test(msg))         { st = 'not-found';   cause = 'not-in-any-list'; }
-          else if (/^读不到 Forge 货架/.test(msg))     { st = 'cannot-know'; cause = 'catalog-unreadable'; }
-          else if (/包校验失败/.test(msg))            { st = 'failed';      cause = 'sha-mismatch'; }
-          else if (/引擎还没就绪/.test(msg))          { st = 'failed';      cause = 'engine-not-ready'; }
-          else if (/__forge_install__ 失败/.test(msg)) { st = 'failed';     cause = 'unpack-failed'; }
-          e.__verdict__ = { state: st, name: name, cause: cause, why: why,
-                            retriable: st === 'cannot-know' };
-          throw e;
+          });
         });
       }
     };
@@ -950,6 +658,5 @@
   }
 
   global.createOctaveAssets = createOctaveAssets;
-  // 默认实例别名：module=null ⇒ 惰性绑 global.Module（与旧版行为逐字节一致）
   global.OctaveAssets = createOctaveAssets(null, '', function () { return global.__octaveReady === true; });
 })(typeof window !== 'undefined' ? window : globalThis);

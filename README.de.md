@@ -154,35 +154,35 @@ Den Interpreter in eine eigene Seite einbetten: [`docs/embed-api.md`](docs/embed
 | `zreflect/` | Versiegelte Einfacht Trust v2 Kern-Schicht (Registry, Knobs, Ledger) |
 | `reflect-local/` | Repo-Datenschicht (`measure_octave.py`), Prinzipien, Hook-Wrapper |
 | `upstream/` | Octave-Fork (Submodule) |
-| `shelf/` | Paket-Shelf (eigenes Repo, Submodule) |
+| `build/` | Build-Skripte, Manifeste, Patches und lokale Server-/Assemble-Helfer |
 
 ## Repo-Inhalt
 
 <!-- AUTO:FILES -->
 ```
 group                           files        bytes
-assets/                           155     137.2 MB
+assets/                            83     120.6 MB
 release/                           13      76.8 MB
-build/                            397       2.2 MB
 history/                          147       2.1 MB
-test/                             170       1.0 MB
-zreflect/                          38       1.0 MB
+build/                            367       1.9 MB
+test/                             162     981.2 KB
+zreflect/                          26     807.7 KB
 upstream-patches/                  20     435.1 KB
-bridge/                            18     254.5 KB
-(root)                             15     216.8 KB
+bridge/                            18     227.6 KB
+(root)                             14     194.0 KB
 vendor/                            21     123.5 KB
-reflect-local/                      3     100.9 KB
-.githooks/                          6      56.1 KB
+reflect-local/                      3      96.7 KB
+wasi32/                             8      64.2 KB
+.githooks/                          6      55.9 KB
 questions/                         16      41.1 KB
-wasi32/                             8      35.9 KB
 docs/                               6      31.6 KB
 .github/                            6      27.6 KB
 nshm/                               4       9.4 KB
+embed/                              2       5.1 KB
 upstream/                          18       4.1 KB
 cabi/                               4       3.4 KB
-embed/                              2       3.4 KB
 .zcode/                             1        252 B
-(total)                          1068     221.7 MB
+(total)                           945     204.4 MB
 ```
 
 Dateiliste: `git ls-files` — dieser Block ist eine Zusammenfassung, damit das README lesbar bleibt.

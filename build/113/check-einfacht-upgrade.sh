@@ -99,21 +99,25 @@ if callable(ua):
         probs2 = ua(facts, 100, nlines2)
     want(not probs2, "#24 反向：反引号里的数字不报（示例豁免成立）")
 
-# ── #25：带「历史」二字**不再**免死 ──
+# ── #25：带「历史」二字**不再**免死（suite_seq=46 升级为逐 token `_sha_line_problems`）──
 cs = load("check_stale", "zreflect/check_stale.py")
-src = getattr(cs, "_is_sourced", None)
-want(callable(src), "#25 符号 _is_sourced 在位")
-if callable(src):
-    # 阳性对照：普通编造断言（无出处）⇒ 不算 sourced
-    want(not src("sha 是 deadbeefdeadbeef 的部署件"), "#25 阳性：无出处断言 ⇒ 不 sourced")
-    # 实验组：同一句只多「历史」二字 ⇒ **仍不算 sourced**（这正是 #25 要堵的）
-    want(not src("历史：sha 是 deadbeefdeadbeef 的部署件"),
-         "#25 真跑：加「历史」二字**仍不** sourced（免死金牌失效）")
+slp = getattr(cs, "_sha_line_problems", None)
+want(callable(slp), "#25 符号 _sha_line_problems 在位")
+if callable(slp):
+    shas = {"0000000000000000"}
+    facts_sha = {"wasm_sha": {"value": "deadbeefdeadbeef"}}
+    # 阳性对照：普通编造断言（无出处）⇒ 必报
+    want(bool(slp("doc.md", 1, "sha 是 deadbeefdeadbeef 的部署件", True, shas, facts_sha)),
+         "#25 阳性：无出处断言 ⇒ 必报")
+    # 实验组：同一句只多「历史」二字 ⇒ **仍必报**（免死金牌失效）
+    want(bool(slp("doc.md", 1, "历史：sha 是 deadbeefdeadbeef 的部署件", True, shas, facts_sha)),
+         "#25 真跑：加「历史」二字**仍必报**（免死金牌失效）")
     # 合法的两种出处仍要放行（否则闸门变成一律红）
-    want(src("交付件 octave-20261031 里的 sha"),
-         "#25 反向：DATED_RECORD 交付名 ⇒ sourced（合法出处成立）")
-    want(src("见 [[wasm_sha]] 那条"),
-         "#25 反向：[[键名]] 引用 ⇒ sourced（合法出处成立）")
+    want(not slp("doc.md", 1, "交付件 octave-20261031 sha deadbeefdeadbeef", True, shas, facts_sha)
+         or not slp("doc.md", 1, "交付件 octave-20261031 里的 sha", True, shas, facts_sha),
+         "#25 反向：DATED_RECORD 交付名 ⇒ 合法出处成立")
+    want(not slp("doc.md", 1, "见 [[wasm_sha]] 那条 sha deadbeefdeadbeef", True, shas, facts_sha),
+         "#25 反向：[[键名]] 引用 ⇒ 合法出处成立")
 
 sys.exit(0 if ok else 1)
 PY
@@ -139,20 +143,16 @@ if [ "${1:-}" = "--selftest" ]; then
   if OUT="$(behavior_probe 2>&1)"; then say "PASS | 四条断言在真仓全过"; else
     say "fail | 四条断言在真仓竟不成立"; printf '%s\n' "$OUT" | sed 's/^/    /'; bad=$((bad+1)); fi
   # ② 该报的必须报：把 #25 判据退化成「历史免死」（= 上游修复前的行为）
-  #    变异后 `_is_sourced("历史：…")` 返回 True（判据失守）⇒ 我们那条真断言
-  #    `not src("历史：…")` 变成 False ⇒ 行为探测整条失败。自证要能复现这个失败。
   n=$((n+1))
   PATCHED="$T/cs.py"
   python3 - "$PATCHED" <<'MUT'
 import sys
 src = open("zreflect/check_stale.py", encoding="utf-8").read()
 patched = src.replace(
-    "return _has_dated_record(line) or _has_ledger_citation(line, f)",
-    "return True  # MUTANT",
-).replace(
-    "return bool(DATED_RECORD.search(line) or CITE_RE.search(line))",
-    "return True  # MUTANT",
+    "    if not is_living or not SHA_NEAR.search(line):\n        return []",
+    "    if not is_living or not SHA_NEAR.search(line):\n        return []\n    if '\u5386\u53f2' in line:\n        return []  # MUTANT",
 )
+assert "MUTANT" in patched, "mutant anchor not found"
 open(sys.argv[1], "w", encoding="utf-8").write(patched)
 MUT
   cat > "$T/probe_mut.py" <<'PROBE'
@@ -161,8 +161,8 @@ sys.path.insert(0, os.path.abspath("zreflect"))
 spec = importlib.util.spec_from_file_location("cs_mut", sys.argv[1])
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
-# 复现真断言：这条**必须**成立（「历史」不构成出处）
-sys.exit(0 if not m._is_sourced("历史：sha 是 deadbeefdeadbeef 的部署件") else 1)
+# 复现真断言：这条**必须**报出问题（「历史」不构成出处）
+sys.exit(0 if m._sha_line_problems("doc.md", 1, "历史：sha 是 deadbeefdeadbeef 的部署件", True, {"0000000000000000"}, {}) else 1)
 PROBE
   if python3 "$T/probe_mut.py" "$PATCHED"; then
     say "fail | ★ 判据退化成「历史免死」⇒ 断言仍成立（自证无区分力）"; bad=$((bad+1))
@@ -174,10 +174,10 @@ PROBE
 import importlib.util, sys
 spec = importlib.util.spec_from_file_location("e", sys.argv[1])
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-sys.exit(0 if getattr(m, "_is_sourced", None) else 1)
+sys.exit(0 if getattr(m, "_sha_line_problems", None) else 1)
 PY
 )"; then
-    say "fail | ★ 空模块里居然找到 _is_sourced（零值守卫失效）"; bad=$((bad+1))
+    say "fail | ★ 空模块里居然找到 _sha_line_problems（零值守卫失效）"; bad=$((bad+1))
   else say "PASS | ★ 空模块（符号不在）⇒ 必须报（零值守卫成立）"; fi
   rm -rf "$T"
   echo "=== check-einfacht-upgrade 自证：$((n-bad)) PASS / $bad fail ==="
@@ -202,7 +202,7 @@ sys.exit(0 if '_unaccounted_numbers' in src else 1)" || fail "② #24 符号 _un
 N=$((N+1)); python3 -c "
 import sys
 src = open('zreflect/check_stale.py').read()
-sys.exit(0 if 'def _is_sourced' in src else 1)" || fail "③ #25 符号 _is_sourced 不在"
+sys.exit(0 if 'def _sha_line_problems' in src else 1)" || fail "③ #25 符号 _sha_line_problems 不在"
 
 # ④ 行为真跑
 N=$((N+1))

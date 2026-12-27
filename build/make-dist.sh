@@ -27,7 +27,6 @@ if [ "${1:-}" = "--selftest" ]; then
   mk() {  # 造夹具站点：$1=目录 $2=forge 包数
     mkdir -p "$1/assets/forge"
     printf 'w' > "$1/octave.wasm"; printf 'g' > "$1/octave.js.gz"; printf 'h' > "$1/index.html"
-    printf '{}' > "$1/assets/forge-catalog.json"
     i=0; while [ "$i" -lt "$2" ]; do printf 'p' > "$1/assets/forge/pkg$i-1.0.tar.gz"; i=$((i+1)); done
   }
   # ① 正常：3 个包字节 + 1 个派生 .gz ⇒ 不报，且包字节全进、派生件被排除

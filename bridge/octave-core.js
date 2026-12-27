@@ -46,10 +46,10 @@
   // HELP 组（`help`/`lookfor`/`doc` 的数据依赖与图形句柄 toolkit）—— 逐条理由见
   //   index.html 原注释（built-in-docstrings 必须有、webgraphics 让 `figure` 能建出来…）。
   let HELP_ASSETS = ['built-in-docstrings', 'doc-cache', 'macros.texi', 'plotbridge',
-                     'webgraphics', 'webdoc', 'pkgfix'];
-  // pkg 语义（T4）：11.3.0 车道只要 pkgfix 那一半。⚠️ 顺序：webshims 必须在 pkgfix **之后**
-  //   装载（两者都 addpath，后装载者排前 ⇒ pkg.m 的 shim 要排在核心 m/pkg 之前）。
-  let PKG_ASSETS = ['pkgfix', 'webshims'];
+                     'webgraphics', 'webdoc'];
+  // pkg 原生支持：无 shell 的 untar/gunzip/copyfile/movefile + 最薄 -local 默认 shim。
+  // 顺序：webshims 必须在核心 m/pkg 之前（后 addpath 者排前）。
+  let PKG_ASSETS = ['webio', 'webshell', 'webfile', 'webshims'];
   let JSPI_SUPPORT = '支持 JSPI 的浏览器（Chromium 137+ / Safari 27+ 等；**以能力检测为准，别信版本号**）';
 
   function createOctaveCore(opts) {
@@ -692,31 +692,7 @@
           throw new Error('[assets] help 数据装载失败: ' + (e && e.message ? e.message : e));
         });
       }).then(function () {
-        // ⚠️ **不要再要求装 `installed_packages.m`**：那是 7.2 车道的东西（vanilla 11.3.0
-        //    那个文件是完好的，PROMOTION.md 已核实）—— 以前挂着它会让每次开页打一句误导性告警。
-        return Assets.load(PKG_ASSETS).then(function () {
-          try {
-            let syncRc = Module.eval_string(
-              "if (exist('__pkgfix_sync_db__')) " +
-              "  try; __pkgfix_sync_db__ (); catch e; " +
-              "    warning('pkg sync failed: %s', e.message); end; endif;");
-            if (syncRc !== 0) warn('[pkg] 数据库同步返回非零退出码: rc=' + syncRc);
-          } catch (e) { warn('[pkg] 数据库同步失败: ' + (e && e.message ? e.message : e)); }
-          // ★ T4（2026-10-12）：**后台读一次货架目录**（`assets/forge-catalog.json`，~4 KB）。
-          //   为什么必须在**开机**读、不能让 `pkg.m` 按需读（实测教训，别改回去）：
-          //   `pkg.m` 的 shim 要回答"这个包是随站资产还是货架包"——答案就在这份目录里。
-          //   若让它在 `pkg load` 里现读，读的 Promise 落地前 shim 得**等**（`__web_pause_ms__`）
-          //   ⇒ **同步入口**（页面队列外的 `eval_string("pkg load x")`）当场抛
-          //   `SuspendError: trying to suspend without WebAssembly.promising`，而这个抛错在
-          //   Octave 侧 try/catch **抓不住**（实测：它直接穿到 JS）⇒ 一个"包名打错"就把调用方
-          //   炸掉（`accept-pkg` 的"未安装的包 ⇒ 清晰报错"当场变 CRASH，实测抓到）。
-          //   ⇒ 开机读、**不 await**（不阻塞 ready，失败也不致命）：之后 shim 的问法永远同步可答。
-          //   代价：每次开机一次 ~4 KB 同源请求（浏览器会缓存）。**包字节仍然"谁装谁才拉"**。
-          Assets.catalog().catch(function (e) {
-            warn('[assets] 货架目录读取失败（`pkg load <货架包>` 将退回老行为）: ' + (e && e.message ? e.message : e));
-          });
-          return null;
-        }).catch(function (e) {
+        return Assets.load(PKG_ASSETS).catch(function (e) {
           throw new Error('[assets] pkg 支持装载失败: ' + (e && e.message ? e.message : e));
         });
       }).then(function () {

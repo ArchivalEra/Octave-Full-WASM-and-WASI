@@ -112,15 +112,19 @@ function [status, msg, msgid] = copyfile (f1, f2, force)
     return;
   endif
 
-  ## One or more regular files.
+  ## One or more entries (files or subdirectories; f2 is a directory if > 1).
   for k = 1:numel (srcs)
     s = srcs{k};
-    if (f2_is_dir)
-      d = fullfile (f2, __wf_basename__ (s));
+    if (isfolder (s))
+      [ok, m] = __wf_copy_dir__ (s, f2);
     else
-      d = f2;
+      if (f2_is_dir)
+        d = fullfile (f2, __wf_basename__ (s));
+      else
+        d = f2;
+      endif
+      [ok, m] = __wf_copy_file__ (s, d);
     endif
-    [ok, m] = __wf_copy_file__ (s, d);
     if (! ok)
       [status, msg, msgid] = __wf_fail__ ("copyfile", m);
       return;

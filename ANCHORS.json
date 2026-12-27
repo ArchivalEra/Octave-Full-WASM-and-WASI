@@ -1,29 +1,17 @@
 {
   "approver_pub": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAvf9ckQEI6CkK30ookgtqjT6I3H0PXzo6ov25212pyDQ=\n-----END PUBLIC KEY-----\n",
-  "knobs_sha256": "baaaf44057f611748f30bd1e447b0a4908749d8912f0b157334501545f5aec9e",
+  "knobs_sha256": "cb228193944c66302d65232ad030627be6c062b9929a7a65cbfddecb102753b5",
   "local_scripts": {
     "reflect-local/hook.py": "4745dbf4727fcac6633ca93d7d3976174e3f74f3787ac67859dbac0ccd7d8150",
-    "reflect-local/measure_octave.py": "4f0c98cb040c2fa8bfdd8c506ca7a9771b36f6e696577a90a70d10a5755fd9b3",
+    "reflect-local/measure_octave.py": "b09cb33d1c558e41ed559e39e7cb4ae94b93a1bab3890aa5ae40d215d1d542f1",
     "reflect-local/principles.json": "3aff82dd650fc5b545202ddff3c5aba2d50f8e4c9fb1ba1ba773e6102708792d"
   },
   "lock_core": true,
-  "off_gates": [
-    "check_ab.py",
-    "check_arch.py",
-    "check_contracts.py",
-    "check_deadcode.py",
-    "check_locks.py",
-    "check_pins.py",
-    "check_secrets.py",
-    "check_world.py",
-    "doctor.py"
-  ],
   "policy_files": {
     "invariants.json": "79ef8db875bf12359ba3bb2dfb84c7143b491633548cea4a1d3b495987b3313a"
   },
   "principles": {
-    "no_principles": false,
-    "principles_md_sha256": "334d143dd7a6b211b2dd6cac87f5807ab9300f097d320c21cf2c4ad94cfa6ce7"
+    "principles_md_sha256": "c13e88ba002ffc12f50d322e577b9fee65b874ce847c157bef7875670c704c64"
   },
   "questions": {
     "questions/12-real-device-manual-pass.md": {
@@ -123,12 +111,11 @@
       "status": "resolved"
     }
   },
-  "questions_dir": "questions",
   "repo": "ArchivalEra/Octave-Full-Wasm",
   "revoked_ids": [],
   "schema": 2,
-  "suite_seq": 45,
-  "suite_tree_sha256": "21ed6036048b487d1ae44d9971f93dfd2d4d65f5c87c77115ced90c51c0c3b7c",
+  "suite_seq": 46,
+  "suite_tree_sha256": "1a4d92f9f84104f7e0c35a1700aabde223c9b51ef904c68d32bcde8823454099",
   "upstream_ref": "refs/heads/main",
   "upstream_repo": "ArchivalEra/Einfacht",
   "upstream_workflow": "ArchivalEra/Einfacht/.github/workflows/attest-suite.yml"

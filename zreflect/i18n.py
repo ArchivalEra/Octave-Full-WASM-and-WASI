@@ -36,7 +36,6 @@ ROWS = (
     Row("down", r"^DOWN: ", "DOWN: %s"),
     Row("pass", r"^PASS \| ", "PASS | %s"),
     Row("fail", r"^fail \| ", "fail | %s"),
-    Row("note", r"^note \| ", "note | %s"),
     Row("machine_summary",
         r"^=== [0-9]+ PASS / [0-9]+ FAIL ===$", "=== %d PASS / %d FAIL ==="),
     Row("human_summary",
@@ -45,8 +44,7 @@ ROWS = (
 _KIND = {r.kind for r in ROWS}
 _BY_KIND = {r.kind: r for r in ROWS}
 _EMITTABLE = _KIND - {"machine_summary"}
-_SHARP = re.compile(r"^(?:OFF:|FATAL:|SKIP:|DOWN: |PASS \| |fail \| |note \| "
-                    r"|=== .* ===$)")
+_SHARP = re.compile("(?:" + "|".join(r.grammar for r in ROWS) + ")")
 _BROAD = re.compile(r"^[A-Z][A-Z0-9_]*:")
 
 
@@ -190,13 +188,9 @@ def pack_dir():
 
 
 def _load_json_dict(filepath, code, **params):
-    try:
-        with open(filepath, encoding="utf-8") as fh:
-            part = json.load(fh)
-    except (OSError, ValueError) as e:
-        raise MissingPack(code, error=e, **params) from e
-    if not isinstance(part, dict):
-        raise MissingPack(code, error="not an object", **params)
+    part, err = knobs.load_json_dict(filepath)
+    if err is not None or part is None:
+        raise MissingPack(code, error=err, **params)
     return part
 
 
@@ -384,15 +378,23 @@ def _broken_pack_case():
     with tempfile.TemporaryDirectory() as d:
         with open(os.path.join(d, "xx.json"), "w", encoding="utf-8") as fh:
             fh.write("{ not json")
-        prev = os.environ.get("REFLECT_I18N")
-        os.environ["REFLECT_I18N"] = d
+        with open(os.path.join(d, "knobs.json"), "w", encoding="utf-8") as fh:
+            json.dump({"REFLECT_I18N": d}, fh)
+        g = sys.modules.get("gate") or sys.modules.get("zreflect.gate")
+        prev_g = getattr(g, "GATE_REPO", None) if g is not None else None
+        prev_env = os.environ.get("GATE_REPO")
+        if g is not None:
+            setattr(g, "GATE_REPO", d)  # noqa: B010
+        os.environ["GATE_REPO"] = d
         try:
             return _raises(lambda: load_pack("xx"))
         finally:
-            if prev is None:
-                os.environ.pop("REFLECT_I18N", None)
+            if g is not None:
+                setattr(g, "GATE_REPO", prev_g)  # noqa: B010
+            if prev_env is None:
+                os.environ.pop("GATE_REPO", None)
             else:
-                os.environ["REFLECT_I18N"] = prev
+                os.environ["GATE_REPO"] = prev_env
 
 
 def _cases():
