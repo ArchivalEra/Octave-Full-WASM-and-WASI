@@ -26,7 +26,7 @@ if [ "${1:-}" = "--selftest" ]; then
   mkfixture () {  # $1=临时仓根 $2=tracked|untracked $3=allow|noallow $4=addmode(plain|force)
     rm -rf "$1"; mkdir -p "$1/.github/workflows" "$1/build/113"
     cp "$0" "$1/build/113/check-ci-bootstrap.sh"
-    printf 'x\n' > "$1/.github/workflows/readme-sync.yml"
+    printf 'x\n' > "$1/.github/workflows/pages-deploy.yml"
     # 最小 .gitignore（白名单形态）
     printf '*\n!*/\n!.gitignore\n' > "$1/.gitignore"
     [ "$3" = "allow" ] && printf '!.github/\n!.github/workflows/*\n' >> "$1/.gitignore"
