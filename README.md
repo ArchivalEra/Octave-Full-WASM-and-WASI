@@ -66,35 +66,32 @@ unlike anyone's memory:
 | [`PRINCIPLES.md`](PRINCIPLES.md) | Executable rules the repo refuses to bend |
 | [`AGENTS.md`](AGENTS.md) | Operating contract if you (or an agent) plan to edit things |
 | [`questions/`](questions/) | Open tickets and unfinished arguments |
-| [`history/`](history/) | Append-only archive of how we got here |
 | [`build/official-tests/four-line-comparison.json`](build/official-tests/four-line-comparison.json) | Latest official Octave test-suite comparison across lines |
 | [`DEPLOY.md`](DEPLOY.md) · [`docs/embed-api.md`](docs/embed-api.md) | Hosting and embedding notes |
 
 <!-- AUTO:FILES -->
 ```
 group                           files        bytes
-assets/                            83     120.6 MB
+assets/                            78     100.5 MB
 release/                           13      76.8 MB
-history/                          147       2.1 MB
-build/                            367       1.9 MB
-test/                             162     981.2 KB
-zreflect/                          26     807.7 KB
-upstream-patches/                  20     435.1 KB
+build/                            289       1.4 MB
+test/                             118     858.1 KB
+zreflect/                          26     808.4 KB
 bridge/                            18     227.6 KB
-(root)                             14     193.9 KB
-vendor/                            21     123.5 KB
-reflect-local/                      3      96.7 KB
+(root)                             14     195.0 KB
+vendor/                            19     120.9 KB
+reflect-local/                      3      95.7 KB
 wasi32/                             8      64.2 KB
 .githooks/                          6      55.9 KB
-questions/                         16      41.1 KB
-docs/                               6      31.6 KB
+questions/                         16      40.4 KB
 .github/                            3      19.3 KB
+docs/                               3      16.9 KB
 nshm/                               4       9.4 KB
 embed/                              2       5.1 KB
 upstream/                          18       4.1 KB
 cabi/                               4       3.4 KB
-.zcode/                             1        252 B
-(total)                           942     204.4 MB
+history/                            1        165 B
+(total)                           643     181.2 MB
 ```
 
 Per-file listing: `git ls-files` — this block is a summary so the README stays readable.

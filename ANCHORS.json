@@ -3,7 +3,7 @@
   "knobs_sha256": "cb228193944c66302d65232ad030627be6c062b9929a7a65cbfddecb102753b5",
   "local_scripts": {
     "reflect-local/hook.py": "4745dbf4727fcac6633ca93d7d3976174e3f74f3787ac67859dbac0ccd7d8150",
-    "reflect-local/measure_octave.py": "b09cb33d1c558e41ed559e39e7cb4ae94b93a1bab3890aa5ae40d215d1d542f1",
+    "reflect-local/measure_octave.py": "ea6d4cfaa7cf5bf3681da5a3dacb4d2b6568f7f7e838447891cb4ed5003a1144",
     "reflect-local/principles.json": "3aff82dd650fc5b545202ddff3c5aba2d50f8e4c9fb1ba1ba773e6102708792d"
   },
   "lock_core": true,
@@ -64,8 +64,8 @@
     },
     "questions/81-cleanup-gitignore-zcode-deadlinks.md": {
       "body_sha256": "8b01c820ad093d721b43f0fde423c78eb5a7764b18edbf83bd47aa76d68b0a25",
-      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有残留断链或白名单漂移\",\"on_zero\":\".gitignore、.zcode/、.video_agent/ 与目录搬迁断链全部清理且自证全绿\",\"steps\":[{\"argv\":[\"python3\",\".githooks/check-whitelist.py\"]},{\"argv\":[\"python3\",\"build/make-release.py\",\"--selftest\"]},{\"argv\":[\"grep\",\"-q\",\"embed/oct_embed.h\",\"cabi/README.md\"]},{\"argv\":[\"test\",\"-f\",\"embed/oct_embed.h\"]},{\"argv\":[\"grep\",\"-q\",\"F77_CHAR_ARG_LEN_TYPE\",\"history/questions/62-full-rebuild-abi-divergence.md\"]}]}",
-      "sha256": "7be8680dbe6478d1d827a6e4812395aa6b31bec97e85c490af850ce777d5ddb8",
+      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有残留断链或白名单漂移\",\"on_zero\":\".gitignore、.zcode/、.video_agent/ 与目录搬迁断链全部清理且自证全绿\",\"steps\":[{\"argv\":[\"python3\",\".githooks/check-whitelist.py\"]},{\"argv\":[\"python3\",\"build/make-release.py\",\"--selftest\"]},{\"argv\":[\"grep\",\"-q\",\"embed/oct_embed.h\",\"cabi/README.md\"]},{\"argv\":[\"test\",\"-f\",\"embed/oct_embed.h\"]}]}",
+      "sha256": "fd63ed7489ef4d64893e625b8d0ea31cdf27d5136af886178080d1f277a038ae",
       "status": "resolved"
     },
     "questions/82-ci-workflows-and-hooks-cleanup.md": {
@@ -76,8 +76,8 @@
     },
     "questions/83-archive-legacy-72-build-scripts.md": {
       "body_sha256": "97c2af61c6a7a9165342f75e29e201fa8149b25ea04bd2217b1209cb3d6f3627",
-      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有遗留脚本或旧路径未清\",\"on_zero\":\"7.2.0 遗留构建脚本已归档且旧路径提示已修复\",\"steps\":[{\"argv\":[\"test\",\"-d\",\"build/legacy-72\"]},{\"argv\":[\"test\",\"-f\",\"build/legacy-72/reconf.sh\"]},{\"argv\":[\"grep\",\"-q\",\"zreflect/doctor.py\",\"build/doctor.json\"]}]}",
-      "sha256": "f56eee0fc85c82e230f3cdd58219ae30b8acd41d6fb3d87d373afc38c7ca421c",
+      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有遗留脚本或旧路径未清\",\"on_zero\":\"7.2.0 遗留构建脚本已清除且旧路径提示已修复\",\"steps\":[{\"argv\":[\"grep\",\"-q\",\"zreflect/doctor.py\",\"build/doctor.json\"]},{\"argv\":[\"python3\",\".githooks/check-whitelist.py\"]}]}",
+      "sha256": "3093fdcd92c713ab781eb5764a9ae7812e2a6ab8502e00bd39851b4f3bd2eb75",
       "status": "resolved"
     },
     "questions/84-align-docs-and-wgsl-naming.md": {
@@ -88,8 +88,8 @@
     },
     "questions/85-repo-layout-slimming-and-dedup.md": {
       "body_sha256": "3cc074ec24728063da7c51ca1d9a951ab47280e0ec5ef756381afa842b33db08",
-      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有未归档或白名单漂移\",\"on_zero\":\"site/w64/ 重复二进制已收归单一权威源且 build/113/、history/notes/、test/ 分层归档完成\",\"steps\":[{\"argv\":[\"test\",\"-f\",\"release/products/wasm64/octave.wasm\"]},{\"argv\":[\"test\",\"-d\",\"build/113/probes\"]},{\"argv\":[\"test\",\"-d\",\"history/notes\"]},{\"argv\":[\"test\",\"-d\",\"test/fixtures/archive\"]},{\"argv\":[\"test\",\"-d\",\"test/browser/manual\"]},{\"argv\":[\"python3\",\".githooks/check-whitelist.py\"]}]}",
-      "sha256": "73a8013247249a13b0ed29939b702e993c50162a42ab1b1becd7f43bd80c4f3a",
+      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有未归档或白名单漂移\",\"on_zero\":\"单一权威源与仓库目录瘦身完成且白名单全绿\",\"steps\":[{\"argv\":[\"test\",\"-f\",\"release/products/wasm64/octave.wasm\"]},{\"argv\":[\"test\",\"-d\",\"build/113/probes\"]},{\"argv\":[\"python3\",\".githooks/check-whitelist.py\"]}]}",
+      "sha256": "67dfc93701b763eb5b382df2b85b077604d1f0caaf9ab1645863411d88daa1d9",
       "status": "resolved"
     },
     "questions/86-residual-silent-fallbacks-and-release-tests.md": {
@@ -115,7 +115,7 @@
   "revoked_ids": [],
   "schema": 2,
   "suite_seq": 46,
-  "suite_tree_sha256": "1a4d92f9f84104f7e0c35a1700aabde223c9b51ef904c68d32bcde8823454099",
+  "suite_tree_sha256": "268c0dfae1892f519d6c0d59295555b4314b11c6d4a783d238145f46dbb9f8bf",
   "upstream_ref": "refs/heads/main",
   "upstream_repo": "ArchivalEra/Einfacht",
   "upstream_workflow": "ArchivalEra/Einfacht/.github/workflows/attest-suite.yml"

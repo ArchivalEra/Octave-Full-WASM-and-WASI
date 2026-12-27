@@ -63,8 +63,7 @@ _PEM_HDR = "BEGIN PUBLIC KEY"
 _EXP_FUTURE = "2099-01-01T00:00:00+00:00"
 _TEST_CONSUMER = "consumer/app"
 _TEST_ORG = "org/r"
-_GATE_OFF = "gate.off"
-_SEAL_CORE = "seal.core"
+_FILE_EDIT = trust_core.FILE_EDIT_ACTION
 
 
 # ---------------------------------------------------------------------------
@@ -480,20 +479,10 @@ def _baseline_anchors(base, ref="HEAD"):
 # Port 4: HTTP Approver Client (Approver Protocol v2)
 # ---------------------------------------------------------------------------
 
-def _classify_action(rel, text, prev_sha="NONE"):
-    if rel == _PRINCIPLES_MD:
-        return "principles.edit"
+def _classify_action(rel):
     if rel == ANCHORS_FILE:
         return trust_core.KEY_ROTATE_ACTION
-    if rel == _KNOBS_JSON:
-        return _GATE_OFF
-    if rel.startswith("questions/"):
-        if prev_sha == "NONE":
-            return "question.create"
-        if text is None:
-            return "question.delete"
-        return "question.modify"
-    return _SEAL_CORE
+    return _FILE_EDIT
 
 
 def _git_prev_sha_and_diff(base, rel):
@@ -629,11 +618,10 @@ def _file_request(base, rel, rname, agent, prev_override=None, target_override=N
     git_prev, diff_sum = _git_prev_sha_and_diff(base, rel)
     prev_sha = prev_override if prev_override is not None else git_prev
     summary = (f"{diff_override}\n{diff_sum}" if diff_sum else diff_override) if diff_override else diff_sum
-    action_text = text if text is not None else ("" if exists else None)
     return {
         "repo": rname,
         "agent_id": agent,
-        "action": action_override or _classify_action(rel, action_text, prev_sha=prev_sha),
+        "action": action_override or _classify_action(rel),
         "target_path": rel,
         "prev_sha256": prev_sha,
         "target_sha256": target_sha,
@@ -813,7 +801,7 @@ def load_verified_seal(base, zd=None):
 
 def _verify_suite_receipt(rt, anchors, anc_tree, tree_sha, receipt, *, auto_sync=False):
     rec = receipt if receipt is not None else load_receipt(root=rt)
-    kw = {"repo_name": anchors.get("repo") or repo_id(rt), "action": _SEAL_CORE,
+    kw = {"repo_name": anchors.get("repo") or repo_id(rt), "action": _FILE_EDIT,
           "target": _SEAL_REL, "prev_sha256": anc_tree, "target_sha256": tree_sha,
           "pub_b64": anchors.get("approver_pub"), "pq_pub": anchors.get("pq_pub"),
           "revoked_ids": anchors.get("revoked_ids") or [],
@@ -1104,7 +1092,7 @@ def check_knobs_anchor(root=None, receipt=None, now=None, *, auto_sync=False):
             prev_sha = anchors.get("knobs_sha256", "NONE")
             if cur_sha != prev_sha:
                 out += trust_core.verify_receipt(
-                    rec, repo_name=rname, action=_GATE_OFF, target=_KNOBS_JSON,
+                    rec, repo_name=rname, action=_FILE_EDIT, target=_KNOBS_JSON,
                     prev_sha256=prev_sha, target_sha256=cur_sha, pub_b64=pub, pq_pub=pq_pub,
                     revoked_ids=revoked, now=now, verify_sig_fn=verify_signature)
         pf_exp = anchors.get("policy_files")
@@ -1131,7 +1119,7 @@ def check_principles_repo(root=None, receipt=None, *, auto_sync=False):
         prev_sha = pr.get("principles_md_sha256") or ""
         if md_sha != prev_sha:
             return trust_core.verify_receipt(
-                rec, repo_name=rname, action="principles.edit", target=_PRINCIPLES_MD,
+                rec, repo_name=rname, action=_FILE_EDIT, target=_PRINCIPLES_MD,
                 prev_sha256=prev_sha, target_sha256=md_sha or "DELETED",
                 pub_b64=pub, pq_pub=pq_pub, revoked_ids=revoked, verify_sig_fn=verify_signature)
         return []
@@ -1658,9 +1646,17 @@ def _cmd_check_upgrade(argv):
     return 0
 
 
-def _landed_seal(target, tsha, head_anc, head_seal_sha):
+def _is_file_edit_landed(target, tsha, head_anc, head_seal_sha):
     if target == _SEAL_REL:
         return head_seal_sha is not None and head_seal_sha == tsha
+    if target == _KNOBS_JSON:
+        return head_anc.get("knobs_sha256") == tsha
+    if target == _PRINCIPLES_MD:
+        cur = (head_anc.get("principles") or {}).get("principles_md_sha256") or ""
+        return cur == ("" if tsha == "DELETED" else tsha)
+    if target.startswith("questions/"):
+        qs = head_anc.get("questions") or {}
+        return (target not in qs) if tsha == "DELETED" else ((qs.get(target) or {}).get("sha256") == tsha)
     loc = head_anc.get("local_scripts")
     pf = head_anc.get("policy_files")
     return ((isinstance(loc, dict) and loc.get(target) == tsha)
@@ -1671,23 +1667,20 @@ def _is_receipt_landed(body, head_anc, head_seal_sha):
     action = body.get("action")
     target = body.get("target") or body.get("target_path") or ""
     tsha = body.get("target_sha256")
-    checks = {
-        trust_core.KEY_ROTATE_ACTION: lambda: target == ANCHORS_FILE and trust_core.anchor_keys_digest(head_anc) == tsha,
-        trust_core.SUITE_SWITCH_ACTION: lambda: target == _SEAL_REL and suite_switch_pairs(head_anc, head_anc)[0] == tsha,
-        _GATE_OFF: lambda: target == _KNOBS_JSON and head_anc.get("knobs_sha256") == tsha,
-        _SEAL_CORE: lambda: _landed_seal(target, tsha, head_anc, head_seal_sha),
-        "principles.edit": lambda: (head_anc.get("principles") or {}).get("principles_md_sha256") == tsha,
-        "question.create": lambda: ((head_anc.get("questions") or {}).get(target) or {}).get("sha256") == tsha,
-        "question.modify": lambda: ((head_anc.get("questions") or {}).get(target) or {}).get("sha256") == tsha,
-        "question.delete": lambda: target not in (head_anc.get("questions") or {}),
-    }
-    fn = checks.get(action)
-    return bool(fn()) if fn else False
+    if action == trust_core.KEY_ROTATE_ACTION:
+        return target == ANCHORS_FILE and trust_core.anchor_keys_digest(head_anc) == tsha
+    if action == trust_core.SUITE_SWITCH_ACTION:
+        return target == _SEAL_REL and suite_switch_pairs(head_anc, head_anc)[0] == tsha
+    if trust_core.action_matches(action, _FILE_EDIT):
+        return _is_file_edit_landed(target, tsha, head_anc, head_seal_sha)
+    return False
 
 
 def _gc_dedup_key(body):
+    act = body.get("action")
+    norm_act = _FILE_EDIT if act in trust_core.LEGACY_FILE_EDIT_ACTIONS else act
     return tuple(_bundle_key_part(v) for v in (
-        body.get("repo"), body.get("action"), body.get("target") or body.get("target_path"),
+        body.get("repo"), norm_act, body.get("target") or body.get("target_path"),
         body.get("prev_sha256"), body.get("target_sha256"),
     ))
 
@@ -2105,7 +2098,7 @@ def _selftest_crlf_and_verify():
         orig = globals()["_post_auto_sync"]
         globals()["_post_auto_sync"] = lambda _u, p, _o: seen.setdefault(p["target_path"], True)
         try:
-            probs = [M("approval.receipt_required", action=_GATE_OFF, target=_KNOBS_JSON)]
+            probs = [M("approval.receipt_required", action=_FILE_EDIT, target=_KNOBS_JSON)]
             if (not _auto_sync_for_probs(rt, {"approver_pub": "x"}, probs)
                     or seen.get(_KNOBS_JSON) is not True or len(seen) != 1):
                 return False
@@ -2156,7 +2149,7 @@ def _selftest_no_http_on_verify():
             fh.write("{}\n")
         cnt, rname, out_p = pull_receipts(
             root=rt2,
-            fetcher=lambda _u, _r: [{"payload": {"repo": "r/x", "action": _GATE_OFF, "target_path": "x", "expires_at": 1}, "sig": "s"}],
+            fetcher=lambda _u, _r: [{"payload": {"repo": "r/x", "action": _FILE_EDIT, "target_path": "x", "expires_at": 1}, "sig": "s"}],
         )
         if cnt != 1 or not rname or not os.path.isfile(out_p):
             return False
@@ -2260,9 +2253,9 @@ def _selftest_runtime_ignores_oidc_bundle():
         p_probs = check_principles_repo(root=rt, receipt={"receipts": []})
         return (
             [p.code for p in s_probs] == ["approval.receipt_required"]
-            and getattr(s_probs[0], "params", {}).get("action") == _SEAL_CORE
+            and getattr(s_probs[0], "params", {}).get("action") == _FILE_EDIT
             and [p.code for p in p_probs] == ["approval.receipt_required"]
-            and getattr(p_probs[0], "params", {}).get("action") == "principles.edit"
+            and getattr(p_probs[0], "params", {}).get("action") == _FILE_EDIT
         )
 
 
@@ -2360,8 +2353,8 @@ def _selftest_cli_flows():
             else:
                 os.environ["REFLECT_LOCAL_DIR"] = saved_ldir
         out_b = os.path.join(sub, ".git", _RECEIPT_FILE)
-        r_new = {"payload": {"repo": "r/x", "action": _SEAL_CORE, "target_path": "x", "prev_sha256": "p1", "target_sha256": "t2", "id": "rec-new"}, "sig": "s2"}
-        r_old = {"payload": {"repo": "r/x", "action": _SEAL_CORE, "target_path": "x", "prev_sha256": "p0", "target_sha256": "t1", "id": "rec-old"}, "sig": "s1"}
+        r_new = {"payload": {"repo": "r/x", "action": _FILE_EDIT, "target_path": "x", "prev_sha256": "p1", "target_sha256": "t2", "id": "rec-new"}, "sig": "s2"}
+        r_old = {"payload": {"repo": "r/x", "action": _FILE_EDIT, "target_path": "x", "prev_sha256": "p0", "target_sha256": "t1", "id": "rec-old"}, "sig": "s1"}
         pull_receipts(root=sub, fetcher=lambda _u, _r: [r_new, r_old])
         loaded = load_receipt(path=out_b)
         if not (isinstance(loaded, dict) and len(loaded.get("receipts") or []) == 2):
@@ -2384,7 +2377,7 @@ def _selftest_cli_flows():
 def _selftest_security_edges():
     with tempfile.TemporaryDirectory() as rt:
         list_b = os.path.join(rt, "list.json")
-        payload = {"id": "rec-sec", "repo": "r/x", "action": _SEAL_CORE, "target_path": "a", "prev_sha256": "p0", "target_sha256": "t1"}
+        payload = {"id": "rec-sec", "repo": "r/x", "action": _FILE_EDIT, "target_path": "a", "prev_sha256": "p0", "target_sha256": "t1"}
         r1 = {"payload": payload, "sig": "s1"}
         r2 = {"payload": {**payload, "target_path": "b", "prev_sha256": "p1", "target_sha256": "t2"}, "sig": "s2"}
         _write_json_atomic(list_b, [r1])
@@ -2414,12 +2407,12 @@ def _selftest_question_evaluation_shared():
     prior = _question_snapshot(original)
     with patch.object(trust_core, "eval_question_entry", wraps=trust_core.eval_question_entry) as evaluate:
         for previous, current, action in (
-            (None, original, "question.create"),
-            (prior, None, "question.delete"),
+            (None, original, _FILE_EDIT),
+            (prior, None, _FILE_EDIT),
             (prior, original, None),
             (prior, original.replace("ready-for-agent", "ready-for-human"), None),
             (prior, original.replace("ready-for-agent", "resolved"), None),
-            (prior, original.replace("# Q", "# New"), "question.modify"),
+            (prior, original.replace("# Q", "# New"), _FILE_EDIT),
         ):
             snap = _question_snapshot(current) if current is not None else None
             worktree = trust_core.eval_question_entry(
@@ -2481,14 +2474,14 @@ def _selftest_parser_drift_upgrade():
                 and check_knobs_anchor(root=rt, receipt={"receipts": []}) == []
                 and check_questions_against_anchor({rel: q_txt}, root=rt, receipt={"receipts": []}) == []):
             return False
-        # 4. Question committed in HEAD but absent from ANCHORS.json must submit question.create (prev=NONE)
+        # 4. Question committed in HEAD but absent from ANCHORS.json must submit file.edit (prev=NONE)
         unanchored = "questions/80-unanchored.md"
         with open(os.path.join(rt, unanchored), "w", encoding="utf-8") as fh:
             fh.write("# Q80\n\n**Status:** ready-for-agent\n\n**Settling:** python3 -c pass -- rc=0 => ok\n")
         subprocess.run(["git", "-C", rt, "add", unanchored], check=True, env=genv)
         subprocess.run(["git", "-C", rt, "commit", "-qm", "add q80"], check=True, env=genv)
         reqs = build_requests([unanchored], root=rt, repo_name=_TEST_CONSUMER, anchors=migrated)
-        return len(reqs) == 1 and reqs[0]["action"] == "question.create" and reqs[0]["prev_sha256"] == "NONE"
+        return len(reqs) == 1 and reqs[0]["action"] == _FILE_EDIT and reqs[0]["prev_sha256"] == "NONE"
 
 
 def _selftest_keygen_and_atomic_upgrade():
@@ -2565,7 +2558,7 @@ def _selftest_multi_alg_pem(serialization, ec, hashes, ed25519, ed448, rsa, mlds
 
 def _selftest_hybrid_anchor_checks(rt, priv, pq_priv, other_pq_priv):
     k_sha = _sha256_norm_file(os.path.join(rt, _KNOBS_JSON))
-    pay = {"id": "rec-pq-1", "repo": _TEST_ORG, "action": _GATE_OFF, "target_path": _KNOBS_JSON,
+    pay = {"id": "rec-pq-1", "repo": _TEST_ORG, "action": _FILE_EDIT, "target_path": _KNOBS_JSON,
            "prev_sha256": "NONE", "target_sha256": k_sha, "expires_at": _EXP_FUTURE}
     raw_pay = trust_core.canonical_json(pay)
     sig_b64 = base64.b64encode(priv.sign(raw_pay)).decode("ascii")
@@ -3162,7 +3155,7 @@ def _selftest_receipt_gc():
         subprocess.run(["git", "-C", rt, "commit", "-qm", "pr-change"], check=True, env=genv)
         write_anchors(rt, dict(base_anc, approver_pub=new_pub, knobs_sha256="k1"))
         pr_rec = _selftest_gc_sign(old_k, {
-            "id": "pr-landed", "repo": _TEST_ORG, "action": _GATE_OFF, "target_path": _KNOBS_JSON,
+            "id": "pr-landed", "repo": _TEST_ORG, "action": _FILE_EDIT, "target_path": _KNOBS_JSON,
             "prev_sha256": "k0", "target_sha256": "k1", "expires_at": _EXP_FUTURE,
         })
         dup_older = _selftest_gc_sign(new_k, {
@@ -3170,7 +3163,7 @@ def _selftest_receipt_gc():
             "prev_sha256": "p0", "target_sha256": "t1", "expires_at": "2090-01-01T00:00:00+00:00",
         })
         dup_newer = _selftest_gc_sign(new_k, {
-            "id": "dup-new", "repo": _TEST_ORG, "action": "question.modify", "target_path": "questions/1.md",
+            "id": "dup-new", "repo": _TEST_ORG, "action": _FILE_EDIT, "target_path": "questions/1.md",
             "prev_sha256": "p0", "target_sha256": "t1", "expires_at": "2098-01-01T00:00:00+00:00",
         })
         rot_keep = _selftest_gc_sign(old_k, {
@@ -3180,8 +3173,8 @@ def _selftest_receipt_gc():
         retired_act = "suite." + "release"
         dead_items = [
             {"id": "ret", "repo": _TEST_ORG, "action": retired_act, "target_path": _SEAL_REL, "prev_sha256": "a", "target_sha256": "b", "expires_at": _EXP_FUTURE},
-            {"id": "wr", "repo": "other/r", "action": _GATE_OFF, "target_path": _KNOBS_JSON, "prev_sha256": "a", "target_sha256": "b", "expires_at": _EXP_FUTURE},
-            _selftest_gc_sign(new_k, {"id": "rev1", "repo": _TEST_ORG, "action": _GATE_OFF, "target_path": _KNOBS_JSON, "prev_sha256": "a", "target_sha256": "c", "expires_at": _EXP_FUTURE}),
+            {"id": "wr", "repo": "other/r", "action": _FILE_EDIT, "target_path": _KNOBS_JSON, "prev_sha256": "a", "target_sha256": "b", "expires_at": _EXP_FUTURE},
+            _selftest_gc_sign(new_k, {"id": "rev1", "repo": _TEST_ORG, "action": _FILE_EDIT, "target_path": _KNOBS_JSON, "prev_sha256": "a", "target_sha256": "c", "expires_at": _EXP_FUTURE}),
             {**dup_older, "id": "badsig", "sig": "notvalid"},
         ]
         bp = _default_receipt_path(rt)
@@ -3247,7 +3240,7 @@ def _selftest_split_baseline_convergence():
                 "prev_sha256": sha1, "target_sha256": sha2, "expires_at": _EXP_FUTURE,
             })
             r13 = _selftest_gc_sign(priv, {
-                "id": "r-13", "repo": _TEST_ORG, "action": "question.modify", "target_path": q_rel,
+                "id": "r-13", "repo": _TEST_ORG, "action": _FILE_EDIT, "target_path": q_rel,
                 "prev_sha256": sha1, "target_sha256": sha3, "expires_at": _EXP_FUTURE,
             })
             with open(q_abs, "w", encoding="utf-8") as fh:
@@ -3439,7 +3432,7 @@ def _selftest_auto_mode():
     with tempfile.TemporaryDirectory() as rt:
         ksha = _init_auto_test_repo(rt, pub_pem, _clean_git_env())
         rec_ok = _selftest_gc_sign(priv, {
-            "id": "r-auto-1", "repo": _TEST_ORG, "action": _GATE_OFF, "target_path": _KNOBS_JSON,
+            "id": "r-auto-1", "repo": _TEST_ORG, "action": _FILE_EDIT, "target_path": _KNOBS_JSON,
             "prev_sha256": "NONE", "target_sha256": ksha, "expires_at": _EXP_FUTURE,
         })
         poll_n = {"n": 0}
@@ -3578,10 +3571,10 @@ def _selftest_file_request_content_bounds():
         with open(os.path.join(rt, bad_q), "wb") as fh:
             fh.write(bad_raw)
         bad_q_req = _file_request(rt, bad_q, _TEST_ORG, "agent", prev_override="p0")
-        if bad_q_req["action"] != "question.modify" or bad_q_req["target_content"] != "":
+        if bad_q_req["action"] != _FILE_EDIT or bad_q_req["target_content"] != "":
             return False
         gone_req = _file_request(rt, "questions/gone.md", _TEST_ORG, "agent", prev_override="p0")
-        return (gone_req["action"] == "question.delete"
+        return (gone_req["action"] == _FILE_EDIT
                 and gone_req["target_sha256"] == "DELETED"
                 and gone_req["target_content"] == "")
 

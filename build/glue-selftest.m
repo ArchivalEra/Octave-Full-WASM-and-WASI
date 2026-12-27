@@ -45,7 +45,7 @@ targets = {"copyfile", "movefile", "ls", ...
 ## 宿主与浏览器两侧都跑它们自己的 `%!test`（`__pb_strip_axes__` 那三条会真建图，
 ## 因为"是不是当前 axes"只能用真句柄问）。
 ##
-## 说明：**不含** `build/forge-preload/*.m` 那 16 个文件 —— 它们是上游 Forge 的函数，
+## 说明：**不含** `vendor/forge/*.m` 那 16 个文件 —— 它们是上游 Forge 的函数，
 ## 不是我们的胶水；它们的 `%!test` 是上游的，失败不欠我们的债（要跑另开一轮）。
 ##
 ## 末两个（`__webshelf_names__` / `__webpackage_source__`）是 T4（2026-10-12）新增的

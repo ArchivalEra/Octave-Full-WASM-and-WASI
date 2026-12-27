@@ -2,10 +2,10 @@
 
 Operating rules and non-obvious failure deltas for agents working in this repo.
 For live state, executable architectural principles, open tickets, and history,
-read [`STATE.md`](STATE.md), [`PRINCIPLES.md`](PRINCIPLES.md),
-[`questions/`](questions/), and [`history/`](history/). Do not duplicate their
-contents here. If this file disagrees with a script, trust the script and fix
-this file.
+read [`STATE.md`](STATE.md), [`PRINCIPLES.md`](PRINCIPLES.md), and
+[`questions/`](questions/). Historical records live in `git log`. Do not
+duplicate their contents here. If this file disagrees with a script, trust the
+script and fix this file.
 
 ## Standing red lines
 

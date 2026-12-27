@@ -31,14 +31,6 @@
           "-f",
           "embed/oct_embed.h"
         ]
-      },
-      {
-        "argv": [
-          "grep",
-          "-q",
-          "F77_CHAR_ARG_LEN_TYPE",
-          "history/questions/62-full-rebuild-abi-divergence.md"
-        ]
       }
     ],
     "on_zero": ".gitignore、.zcode/、.video_agent/ 与目录搬迁断链全部清理且自证全绿",

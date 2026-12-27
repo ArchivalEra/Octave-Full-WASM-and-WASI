@@ -20,11 +20,10 @@
 
 `asciiplot.m`（940 字节）：终端字符画降级，wasm 里 rc=0 直接跑。
 
-## C. 自研（随仓许可，3 个）
+## C. 自研（随仓许可，1 个）
 
-`fft.m / ifft.m`：纯 `.m` 后备 FFT（radix-2 + 直接 DFT 兜底），`.m` 可压住
-无 FFTW 后端的坏内建。教学量级毫秒级；大 N 加速备选 pocketfft（BSD，未集成）。
 `ttest.m`：one-sample/paired 子集（alpha/tail/dim + 去 NaN），p 值与 R 一致。
+（原 `fft.m / ifft.m` 会遮蔽 Octave 11.3.0 内建 FFTW 实现，已于 2026-12-26/27 移除。）
 
 ## D. 渲染侧（不进包，另行托管，MIT 包装层）
 

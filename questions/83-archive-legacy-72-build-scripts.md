@@ -6,28 +6,20 @@
     "steps": [
       {
         "argv": [
-          "test",
-          "-d",
-          "build/legacy-72"
-        ]
-      },
-      {
-        "argv": [
-          "test",
-          "-f",
-          "build/legacy-72/reconf.sh"
-        ]
-      },
-      {
-        "argv": [
           "grep",
           "-q",
           "zreflect/doctor.py",
           "build/doctor.json"
         ]
+      },
+      {
+        "argv": [
+          "python3",
+          ".githooks/check-whitelist.py"
+        ]
       }
     ],
-    "on_zero": "7.2.0 遗留构建脚本已归档且旧路径提示已修复",
+    "on_zero": "7.2.0 遗留构建脚本已清除且旧路径提示已修复",
     "on_nonzero": "仍有遗留脚本或旧路径未清"
   }
 }

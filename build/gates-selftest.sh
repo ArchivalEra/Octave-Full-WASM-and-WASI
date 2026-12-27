@@ -36,14 +36,11 @@ build/113/check-oct-lane.py --selftest
 build/113/atomics_scan.py --selftest
 build/113/check-lane-purity.py --selftest
 build/113/check-lanes-single-source.py --selftest
-build/113/check-ci-bootstrap.sh --selftest
 build/113/pack-forge-pkg.py --selftest
-build/113/check-einfacht-upgrade.sh --selftest
 build/113/check-one-line-two-products.sh --selftest
 build/113/var-audit.mjs --selftest
 build/make-release.py --selftest
 build/113/coi-sw-origin-selftest.mjs --selftest
-build/113/check-rust-toolchain.py --selftest
 build/113/oct-arch.py --selftest
 build/113/gen-keep-list.sh --selftest
 build/113/witness-build-provenance.py --selftest
@@ -52,8 +49,6 @@ build/113/witness-build-inputs.py --selftest
 build/113/plugin-check.py --selftest
 build/113/hotpath.py --selftest
 build/113/wasm_symbols.py --selftest
-build/113/stage-oct-by-manifest.py --selftest
-build/113/make-lane-manifest.py --selftest
 build/113/unpatch-ax-pthread.py --selftest
 build/113/lane-shim.sh --selftest
 build/113/patch-openblas-f77-ret.py --selftest
@@ -66,7 +61,6 @@ build/lib/sweep_select.py --selftest
 build/113/lane-pick-selftest.mjs --selftest
 build/gen-lanes.sh --selftest
 build/assemble-site.sh --selftest
-build/make-dist.sh --selftest
 build/113/provision-emsdk.sh --selftest
 build/113/provision-pyodide.sh --selftest
 build/113/provision-omc.sh --selftest

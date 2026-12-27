@@ -503,8 +503,7 @@ def _collect_hotpath_and_rust(facts: dict[str, Any]) -> None:
                 "w64-logs/rustfill-spike.log",
                 "Rust slice::fill / C++ 标量 fill 的 2^24 填充比值（<1 = Rust 快）；实测 >1 ⇒ 候选②否决——带宽绑定热点换语言无益",
             )
-    g5 = subprocess.run([sys.executable, os.path.join(REPO, "build", "113", "check-rust-toolchain.py")], capture_output=True, text=True, encoding="utf-8")
-    facts["rust_patch_toolchain_ok"] = fact("ok" if g5.returncode == 0 else "red:%d" % g5.returncode, "python3 build/113/check-rust-toolchain.py", "build/113/rust/{rust-toolchain.toml,Cargo.toml} + build/113/build-rustsort*.sh", "G5（工单 63）：工具链输入钉住了没。ok = 四条全过；red = 逐条点名在 stderr")
+    pass
 
 
 def _collect_sort_and_ip(facts: dict[str, Any]) -> None:
@@ -678,18 +677,6 @@ def _collect_runtime_asset_budgets(facts: dict[str, Any]) -> None:
             "assets/pyodide/pyodide/pyodide.asm.wasm",
             "Byte size of main pyodide.asm.wasm",
         )
-    msl_dir = os.path.join(assets_dir, "msl")
-    if os.path.isdir(msl_dir):
-        zips = sorted(f for f in os.listdir(msl_dir) if f.endswith(".zip"))
-        if zips:
-            zp = os.path.join(msl_dir, zips[0])
-            rel = "assets/msl/%s" % zips[0]
-            facts["msl_zip_bytes"] = fact(
-                os.path.getsize(zp),
-                "stat -c%%s %s" % rel,
-                rel,
-                "Byte size of MSL zip archive",
-            )
 
 
 def _collect_w64_mem_probe(facts: dict[str, Any], memlog: str) -> None:

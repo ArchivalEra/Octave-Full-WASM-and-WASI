@@ -20,33 +20,12 @@
       },
       {
         "argv": [
-          "test",
-          "-d",
-          "history/notes"
-        ]
-      },
-      {
-        "argv": [
-          "test",
-          "-d",
-          "test/fixtures/archive"
-        ]
-      },
-      {
-        "argv": [
-          "test",
-          "-d",
-          "test/browser/manual"
-        ]
-      },
-      {
-        "argv": [
           "python3",
           ".githooks/check-whitelist.py"
         ]
       }
     ],
-    "on_zero": "site/w64/ 重复二进制已收归单一权威源且 build/113/、history/notes/、test/ 分层归档完成",
+    "on_zero": "单一权威源与仓库目录瘦身完成且白名单全绿",
     "on_nonzero": "仍有未归档或白名单漂移"
   }
 }

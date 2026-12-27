@@ -68,35 +68,32 @@ Einfacht-Traeger und Repo-Register direkt:
 | [`PRINCIPLES.md`](PRINCIPLES.md) | Ausfuehrbare Regeln, die das Repo nicht verbiegt |
 | [`AGENTS.md`](AGENTS.md) | Betriebsvertrag, falls du (oder ein Agent) hier aenderst |
 | [`questions/`](questions/) | Offene Tickets und nicht beendete Diskussionen |
-| [`history/`](history/) | Append-only-Archiv, wie wir hierher kamen |
 | [`build/official-tests/four-line-comparison.json`](build/official-tests/four-line-comparison.json) | Aktueller Vergleich der offiziellen Octave-Testsuite |
 | [`DEPLOY.md`](DEPLOY.md) · [`docs/embed-api.md`](docs/embed-api.md) | Hinweise zu Hosting und Einbettung |
 
 <!-- AUTO:FILES -->
 ```
 group                           files        bytes
-assets/                            83     120.6 MB
+assets/                            78     100.5 MB
 release/                           13      76.8 MB
-history/                          147       2.1 MB
-build/                            367       1.9 MB
-test/                             162     981.2 KB
-zreflect/                          26     807.7 KB
-upstream-patches/                  20     435.1 KB
+build/                            289       1.4 MB
+test/                             118     858.1 KB
+zreflect/                          26     808.4 KB
 bridge/                            18     227.6 KB
-(root)                             14     193.9 KB
-vendor/                            21     123.5 KB
-reflect-local/                      3      96.7 KB
+(root)                             14     195.0 KB
+vendor/                            19     120.9 KB
+reflect-local/                      3      95.7 KB
 wasi32/                             8      64.2 KB
 .githooks/                          6      55.9 KB
-questions/                         16      41.1 KB
-docs/                               6      31.6 KB
+questions/                         16      40.4 KB
 .github/                            3      19.3 KB
+docs/                               3      16.9 KB
 nshm/                               4       9.4 KB
 embed/                              2       5.1 KB
 upstream/                          18       4.1 KB
 cabi/                               4       3.4 KB
-.zcode/                             1        252 B
-(total)                           942     204.4 MB
+history/                            1        165 B
+(total)                           643     181.2 MB
 ```
 
 Dateiliste: `git ls-files` — dieser Block ist eine Zusammenfassung, damit das README lesbar bleibt.

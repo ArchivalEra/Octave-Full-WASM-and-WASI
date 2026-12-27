@@ -28,36 +28,6 @@
     "build-inputs.json：MALLOC=mimalloc 行 + --export-if-defined=mi_version 行"
    ],
    "since": "2026-10-04"
-  },
-  {
-   "name": "e2-openblas",
-   "status": "optional",
-   "lanes": [],
-   "knob": "E2_OPENBLAS",
-   "applied": "可选实验旋钮：库序 -L$E2_OPENBLAS 排最前 ⇒ -lrefblas 解析到线程版 OpenBLAS",
-   "declared_label": {
-    "e2_openblas": true
-   },
-   "probe": "输入侧溯源：octave.build.json 的 inputs.blas.resolved_dir 含 openblas",
-   "witness": [
-    "build-inputs.json：E2_RELAXED_FMA + patch-openblas-relaxed-fma.py 接线行"
-   ],
-   "since": "2026-09-27"
-  },
-  {
-   "name": "rust-sort",
-   "status": "archived",
-   "lanes": [],
-   "knob": "RUST_SORT",
-   "applied": "已于 2026-12-26 随 IllegalPerformance 退役（保留 build/113/rust/ 与 build-rustsort*.sh 留作归档参考；默认不链入任何产品线）",
-   "declared_label": {
-    "rust_sort": "f64-stable"
-   },
-   "probe": "产物探针：导出段 octave_rust_sort_f64（默认产品线必须为 null）",
-   "witness": [
-    "build/113/rust/sort.rs（归档参考）"
-   ],
-   "since": "2026-10-05"
   }
  ],
  "lane_expect": {

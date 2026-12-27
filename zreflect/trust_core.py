@@ -18,24 +18,33 @@ SEAL_SCHEMA = 2
 ANCHORS_FILE = "ANCHORS.json"
 _KNOBS_JSON = "knobs.json"
 _SEAL_TARGET = "zreflect/SEAL.json"
-_GATE_OFF = "gate.off"
 _SUITE_ATTEST = "suite.attest"
-SEAL_CORE_ACTION = "seal.core"
+FILE_EDIT_ACTION = "file.edit"
 KEY_ROTATE_ACTION = "key.rotate"
 SUITE_SWITCH_ACTION = "suite.switch"
-ACTIVE_RECEIPT_ACTIONS = frozenset({
-    SEAL_CORE_ACTION,
-    _GATE_OFF,
-    KEY_ROTATE_ACTION,
-    SUITE_SWITCH_ACTION,
+LEGACY_FILE_EDIT_ACTIONS = frozenset({
+    "seal.core",
+    "gate.off",
     "principles.edit",
     "question.create",
     "question.modify",
     "question.delete",
 })
+ACTIVE_RECEIPT_ACTIONS = frozenset({
+    FILE_EDIT_ACTION,
+    KEY_ROTATE_ACTION,
+    SUITE_SWITCH_ACTION,
+}) | LEGACY_FILE_EDIT_ACTIONS
 _NON_DELEGABLE_ACTIONS = (KEY_ROTATE_ACTION, SUITE_SWITCH_ACTION)
 CONTROLLED_FILES = frozenset({"PRINCIPLES.md", _KNOBS_JSON, "ruff.toml"})
 POLICY_KNOBS = ("REFLECT_SECRETS", "REFLECT_DOCTOR")
+
+
+def action_matches(got_action, expected_action):
+    """Match exact action, or accept legacy file-edit action names for `file.edit`."""
+    if got_action == expected_action:
+        return True
+    return expected_action == FILE_EDIT_ACTION and got_action in LEGACY_FILE_EDIT_ACTIONS
 
 
 def sha256_bytes(data):
@@ -186,7 +195,7 @@ def _candidate_tier(item, *, repo_name, action, target, prev_sha256, target_sha2
     if not isinstance(item, dict):
         return None
     body = receipt_body(item)
-    if (body.get("action") != action
+    if (not action_matches(body.get("action"), action)
             or (body.get("target") or body.get("target_path")) != target
             or body.get("target_sha256") != target_sha256):
         return None
@@ -241,7 +250,9 @@ def _verify_envelope_meta(rec, *, repo_name, action, target, pub_b64, revoked_id
     exp = parse_iso(body.get("expires_at"))
     if exp is None or exp <= (now or datetime.now(timezone.utc)):
         return None, [M("approval.expired", id=rid)]
-    if body.get("repo") != repo_name or body.get("action") != action or (body.get("target") or body.get("target_path")) != target:
+    if (body.get("repo") != repo_name
+            or not action_matches(body.get("action"), action)
+            or (body.get("target") or body.get("target_path")) != target):
         return None, [M("approval.scope_mismatch", action=action, target=target)]
     if action in _NON_DELEGABLE_ACTIONS and body.get("delegation_id"):
         return None, [M("approval.scope_mismatch", action=action, target=target)]
@@ -564,7 +575,7 @@ def eval_local_scripts(expected_map, actual_map, *, lock_core=True, receipt, rep
     for rel in sorted(set(exp) | set(act)):
         if exp.get(rel) != act.get(rel):
             out += verify_receipt(
-                receipt, repo_name=repo_name, action="seal.core", target=rel,
+                receipt, repo_name=repo_name, action=FILE_EDIT_ACTION, target=rel,
                 prev_sha256=exp.get(rel, "NONE"), target_sha256=act.get(rel, "DELETED"),
                 pub_b64=pub_b64, pq_pub=pq_pub, revoked_ids=revoked_ids, now=now, verify_sig_fn=verify_sig_fn,
             )
@@ -587,7 +598,7 @@ def _eval_principles_anchor(head_anc, cur_anc, *, receipt, repo_name, pub, revok
     c_sha = c_pr.get("principles_md_sha256") or ""
     if c_sha != h_sha:
         return verify_receipt(
-            receipt, repo_name=repo_name, action="principles.edit", target="PRINCIPLES.md",
+            receipt, repo_name=repo_name, action=FILE_EDIT_ACTION, target="PRINCIPLES.md",
             prev_sha256=h_sha, target_sha256=c_sha or "DELETED",
             pub_b64=pub, pq_pub=pq_pub, revoked_ids=revoked, verify_sig_fn=verify_sig_fn)
     return []
@@ -622,7 +633,7 @@ def _eval_existing_question_entry(rel, prev, cur, *, receipt, repo_name, pub, re
                                    cur.get("status"), cur.get("settling"), cur.get("body_sha256")):
         return []
     return verify_receipt(
-        receipt, repo_name=repo_name, action="question.modify", target=rel,
+        receipt, repo_name=repo_name, action=FILE_EDIT_ACTION, target=rel,
         prev_sha256=prev.get("sha256", ""), target_sha256=cur.get("sha256", ""),
         pub_b64=pub, pq_pub=pq_pub, revoked_ids=revoked, verify_sig_fn=verify_sig_fn)
 
@@ -634,12 +645,12 @@ def eval_question_entry(rel, prev, cur, *, receipt, repo_name, pub, revoked, ver
         return [M("approval.anchors_broken")]
     if prev is not None and cur is None:
         return verify_receipt(
-            receipt, repo_name=repo_name, action="question.delete", target=rel,
+            receipt, repo_name=repo_name, action=FILE_EDIT_ACTION, target=rel,
             prev_sha256=prev.get("sha256", ""), target_sha256="DELETED",
             pub_b64=pub, pq_pub=pq_pub, revoked_ids=revoked, verify_sig_fn=verify_sig_fn)
     if prev is None and cur is not None:
         return verify_receipt(
-            receipt, repo_name=repo_name, action="question.create", target=rel,
+            receipt, repo_name=repo_name, action=FILE_EDIT_ACTION, target=rel,
             prev_sha256="NONE", target_sha256=cur.get("sha256", ""),
             pub_b64=pub, pq_pub=pq_pub, revoked_ids=revoked, verify_sig_fn=verify_sig_fn)
     if prev is not None and cur is not None:
@@ -663,7 +674,7 @@ def eval_policy_files(expected_map, actual_map, *, receipt, repo_name, pub_b64,
         cur_sha = act.get(rel, "DELETED")
         if prev_sha != cur_sha:
             out += verify_receipt(
-                receipt, repo_name=repo_name, action="seal.core", target=rel,
+                receipt, repo_name=repo_name, action=FILE_EDIT_ACTION, target=rel,
                 prev_sha256=prev_sha, target_sha256=cur_sha,
                 pub_b64=pub_b64, pq_pub=pq_pub, revoked_ids=revoked_ids, now=now, verify_sig_fn=verify_sig_fn)
     return out
@@ -781,7 +792,7 @@ def eval_anchors_integrity(head_anchors, cur_anchors, *, receipt, repo_name, ver
         pub=pub, pq_pub=pq_pub, revoked=revoked, verify_sig_fn=verify_sig_fn,
     )
     if cur_anchors.get("knobs_sha256", "NONE") != head_anchors.get("knobs_sha256", "NONE"):
-        out += verify_receipt(receipt, repo_name=repo_name, action=_GATE_OFF, target=_KNOBS_JSON,
+        out += verify_receipt(receipt, repo_name=repo_name, action=FILE_EDIT_ACTION, target=_KNOBS_JSON,
                               prev_sha256=head_anchors.get("knobs_sha256", "NONE"),
                               target_sha256=cur_anchors.get("knobs_sha256", "NONE"),
                               pub_b64=pub, pq_pub=pq_pub, revoked_ids=revoked, verify_sig_fn=verify_sig_fn)
@@ -850,10 +861,10 @@ def _selftest_migration():
 
 
 def _selftest_receipt_checks(ok_sig):
-    r_pay = {"id": "rec-1", "delegation_id": "del-1", "repo": _T_ORG, "action": _GATE_OFF,
+    r_pay = {"id": "rec-1", "delegation_id": "del-1", "repo": _T_ORG, "action": FILE_EDIT_ACTION,
              "target_path": _KNOBS_JSON, "prev_sha256": "a", "target_sha256": "b",
              "expires_at": "2099-01-01T00:00:00+00:00"}
-    r_args = {"repo_name": _T_ORG, "action": _GATE_OFF, "target": _KNOBS_JSON,
+    r_args = {"repo_name": _T_ORG, "action": FILE_EDIT_ACTION, "target": _KNOBS_JSON,
               "prev_sha256": "a", "target_sha256": "b", "pub_b64": "PUB", "verify_sig_fn": ok_sig}
     if [p.code for p in verify_receipt({"payload": r_pay, "sig": "ok"}, revoked_ids=["del-1"], **r_args)] != ["approval.revoked"]:
         return False
@@ -937,7 +948,7 @@ def _selftest_seal_and_receipt():
 def _selftest_qdir_change(base, rec, req_code):
     qdir_no_knobs = dict(base, questions_dir=".scratch/issues")
     qdir_with_knobs = dict(base, questions_dir=".scratch/issues", knobs_sha256="k2")
-    qdir_rec = {"receipts": [{"repo": _T_ORG, "action": _GATE_OFF, "target_path": _KNOBS_JSON,
+    qdir_rec = {"receipts": [{"repo": _T_ORG, "action": FILE_EDIT_ACTION, "target_path": _KNOBS_JSON,
                               "prev_sha256": "k1", "target_sha256": "k2",
                               "expires_at": "2099-01-01T00:00:00Z", "sig": "ok"}]}
     return (
@@ -1056,7 +1067,7 @@ def _hybrid_dual_verify(seen_pubs):
 
 
 def _selftest_hybrid_pq():
-    r_pay = {"id": "rec-pq", "repo": _T_ORG, "action": _GATE_OFF,
+    r_pay = {"id": "rec-pq", "repo": _T_ORG, "action": FILE_EDIT_ACTION,
              "target_path": _KNOBS_JSON, "prev_sha256": "a", "target_sha256": "b",
              "expires_at": "2099-01-01T00:00:00+00:00"}
     flat_single = {**r_pay, "sig": "s1"}
@@ -1065,7 +1076,7 @@ def _selftest_hybrid_pq():
         return False
     seen_pubs: list[str] = []
     dual_fn = _hybrid_dual_verify(seen_pubs)
-    r_kw = {"repo_name": _T_ORG, "action": _GATE_OFF, "target": _KNOBS_JSON,
+    r_kw = {"repo_name": _T_ORG, "action": FILE_EDIT_ACTION, "target": _KNOBS_JSON,
             "prev_sha256": "a", "target_sha256": "b", "pub_b64": "PUB", "verify_sig_fn": dual_fn}
     if verify_receipt(flat_hybrid, **r_kw) != [] or seen_pubs != ["PUB"]:
         return False
@@ -1098,7 +1109,7 @@ def _selftest_static_contract():
 
 
 def _selftest_bundle_candidate_selection():
-    base = {"repo": _T_ORG, "action": "question.modify", "target_path": _T_Q,
+    base = {"repo": _T_ORG, "action": FILE_EDIT_ACTION, "target_path": _T_Q,
             "prev_sha256": "p_cur", "target_sha256": "t1", "expires_at": "2099-01-01T00:00:00+00:00", "sig": "ok"}
     bad_items = [
         {**base, "id": "wrong-repo", "repo": "other/r"},
@@ -1109,12 +1120,24 @@ def _selftest_bundle_candidate_selection():
     ]
     good = {**base, "id": "good"}
     fn = lambda _p, sig, _pub: (sig == "ok", None)  # noqa: E731
-    kw = {"repo_name": _T_ORG, "action": "question.modify", "target": _T_Q,
+    kw = {"repo_name": _T_ORG, "action": FILE_EDIT_ACTION, "target": _T_Q,
           "prev_sha256": "p_cur", "target_sha256": "t1", "pub_b64": "PUB",
           "revoked_ids": ("revoked",), "verify_sig_fn": fn}
-    other = {**base, "id": "other-target", "target_path": _KNOBS_JSON, "action": _GATE_OFF}
+    other = {**base, "id": "other-target", "target_path": _KNOBS_JSON, "action": FILE_EDIT_ACTION}
+    legacy_ok = all(verify_receipt({**base, "id": f"leg-{a}", "action": a}, **kw) == []
+                    for a in LEGACY_FILE_EDIT_ACTIONS)
+    strict_isolated = (
+        not action_matches(KEY_ROTATE_ACTION, FILE_EDIT_ACTION)
+        and not action_matches(SUITE_SWITCH_ACTION, FILE_EDIT_ACTION)
+        and not action_matches(FILE_EDIT_ACTION, KEY_ROTATE_ACTION)
+        and not action_matches(FILE_EDIT_ACTION, SUITE_SWITCH_ACTION)
+        and all(not action_matches(a, KEY_ROTATE_ACTION) and not action_matches(a, SUITE_SWITCH_ACTION)
+                for a in LEGACY_FILE_EDIT_ACTIONS)
+    )
     return (
-        verify_receipt({"receipts": [*bad_items, good]}, **kw) == []
+        legacy_ok
+        and strict_isolated
+        and verify_receipt({"receipts": [*bad_items, good]}, **kw) == []
         and [p.code for p in verify_receipt({"receipts": bad_items}, **kw)] == ["approval.revoked"]
         and [p.code for p in verify_receipt({"receipts": [bad_items[1]]}, **kw)] == ["approval.hash_mismatch"]
         and [p.code for p in verify_receipt({"receipts": [other]}, **kw)] == ["approval.receipt_required"]

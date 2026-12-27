@@ -12,21 +12,7 @@
 !THIRD-PARTY-NOTICES.md
 !STATE.md
 !history/
-!history/*
-!history/questions/
-!history/questions/*
-!history/notes/
-!history/notes/*
-!history/build/
-!history/build/*.md
-!history/docs-agents/
-!history/docs-agents/*.md
-!history/docs/
-!history/docs/*.md
-!history/perf-max/
-!history/perf-max/*.md
-!history/perf-max/issues/
-!history/perf-max/issues/*.md
+!history/MOVED.md
 !AGENTS.md
 !DEPLOY.md
 !PRINCIPLES.md
@@ -48,34 +34,25 @@
 !reflect-local/*
 !README.zh.md
 !README.de.md
-!docs/charts/*
 !build/upstream-lock.json
 !build/provision-upstream.sh
 !build/upstream-pins.json
 !build/pins.json
 !.githooks/witness-upstream-pin.py
-!upstream-patches/*
 !.gitmodules
 !upstream/
 !upstream/*
 !build/113/pack-forge-pkg.py
-!upstream-patches/octave-wasm-quantstack/*
 !build/Makefile
 !bridge/octave-page.ts
 !bridge/embed-wgsl.html
 !build/build-embed-ts.sh
 !build/main.cc
-!build/legacy-72/*
 !build/113/*
-!build/113/check-ci-bootstrap.sh
-!build/113/check-rust-toolchain.py
-!build/113/check-einfacht-upgrade.sh
 !build/113/explain-diff.py
 !build/113/check-one-line-two-products.sh
 !build/113/coi-sw-origin-selftest.mjs
-!build/113/provision-omc-bridge.sh
 !build/build-inputs.json
-!build/113/patch-openblas-relaxed-fma.py
 !build/plotbridge/*
 !build/webaudio/*
 !build/webaudiorec/*
@@ -91,7 +68,6 @@
 !test/browser/manifest.json
 !test/browser/run.sh
 !build/assemble-site.sh
-!build/serve-dist.py
 !build/113/matrix-android-tail.html
 _site/
 build/native/
@@ -102,7 +78,6 @@ build/official-tests/
 !bridge/index.html
 !build/assets.py
 !build/render-docstrings.py
-!build/gen-perf-charts.py
 !build/render_docstring_batch.m
 !build/prerender-m-docstrings.py
 !build/check_m.py
@@ -117,24 +92,15 @@ build/official-tests/
 !build/embed/*
 !build/113/probes/
 !build/113/probes/**
-!build/113/rust/*
-!build/113/rust/src/*
-!build/113/rust/.cargo/*
-!build/forge-preload/*
 !build/webfile/*
-!build/pkgrestore/*
 !build/recover.sh
 !build/webio.cc
 !build/webimage.cc
 !build/webfilepick.cc
 !test/browser/*.mjs
-!test/browser/manual/
-!test/browser/manual/*.mjs
 !test/fixtures/*
 !test/fixtures/ieee754/*
 !test/fixtures/pyodide-sync/*
-!test/fixtures/archive/
-!test/fixtures/archive/**
 **/target/
 !bridge/p5canvas.js
 !bridge/octave-worker.js
@@ -148,7 +114,6 @@ build/official-tests/
 !vendor/forge/*
 !vendor/extra/*
 !.githooks/update-readme.py
-!.zcode/config.json
 !.githooks/check-whitelist.py
 !.githooks/check-wants.py
 !.githooks/check-readiness-pattern.py
@@ -163,14 +128,13 @@ build/official-tests/
 !build/assets-meta.json
 !test/browser/fixtures/*
 
-# ── 可部署站点（8761 的逐字节镜像；DEPLOY.md 有部署说明）────────────────────
+# ── 运行时静态资产（不再保留重复的 site/ 镜像）─────────────────────────────
 !assets/
 !assets/**
 
 
 # ── agent 工作流（2026-09-27）──────────────────────────────────────────────
-# `questions/`：**悬案台账** —— 承重目录，不是草稿（已从 `.scratch/open-questions/` 迁移）。
-# 历史文档与旧 agent 说明已归档至 `history/docs-agents/`；已完结的 perf-max 图已归档至 `history/perf-max/`。
+# `questions/`：**悬案台账** —— 承重目录，不是草稿。
 !questions/
 !questions/*
 
@@ -202,7 +166,6 @@ build/official-tests/
 !bridge/octave-embed.js
 !bridge/embed-demo.html
 
-# 工单 05 结算件：G1 复现探针与 faer-bench（已归档至 build/113/probes/**）
 # 工单 20：页面资产批的受管辖入口
 
 # 工单 23：档清单生成器 + 宿主侧选档自检
@@ -215,10 +178,8 @@ build/official-tests/
 # 工单 30：wasm64 车道的受管辖发运入口（base/threads 不许动的反向断言在里面）
 
 # 工单 19：OpenBLAS 空闲退出的补丁脚本
-!build/113/patch-openblas-idle-exit.py
 
 # 工单 27：E2 车道重建驱动（含 idle-exit 补丁幂等接线）
-!build/113/build-e2-lane.sh
 
 !test/core/README.md
 !embed/
@@ -229,7 +190,6 @@ build/official-tests/
 !wasi32/*
 !wasi32/patches/
 !wasi32/patches/*
-build/wasi32/
 build/wasi32/**
 !nshm/
 !nshm/Cargo.toml
